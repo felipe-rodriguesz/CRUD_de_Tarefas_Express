@@ -33,7 +33,17 @@ async function calendarTools(tools) {
             await api('/agenda/connection','DELETE'); await carregarTarefas();
         }
     }));
-    return api('/agenda/blocks');
+    tools.append(action('Sincronizar agora',()=>carregarTarefas()));
+    if(status.calendar) {
+        try {
+            const sync=await api('/agenda/sync','POST');
+            tools.append(element('span','Última sincronização: '+new Date(sync.ultima).toLocaleTimeString('pt-BR')));
+        } catch(error) {tools.append(element('span',error.message));}
+    }
+    const blocks=await api('/agenda/blocks');
+    const pending=blocks.filter(b=>b.estado!=='ok');
+    if(pending.length) tools.append(element('span',pending.length+' reservas pendentes'));
+    return blocks;
 }
 function showBlocks(day,iso,blocks) {
     const fmt=new Intl.DateTimeFormat('pt-BR',{timeZone,hour:'2-digit',minute:'2-digit'});
@@ -45,6 +55,12 @@ function showBlocks(day,iso,blocks) {
         row.append(element('strong',fmt.format(new Date(b.inicio))+' – '+fmt.format(new Date(b.fim))+' · '+(b.titulo || 'Tarefa excluída')),
             element('span',b.estado),action('Reagendar',()=>reserve({id:b.tarefa_id},b)),
             action('Cancelar reserva',async()=>{await api('/agenda/blocks/'+b.id,'DELETE'); await carregarTarefas();}));
+        if(b.estado==='conflito' && b.remoto) {
+            row.append(element('span','Google: '+(b.remoto.start?.dateTime || b.remoto.start?.date)+' até '+(b.remoto.end?.dateTime || b.remoto.end?.date)));
+            for(const choice of ['local','google']) row.append(action('Usar horário '+choice,async()=>{
+                await api('/agenda/blocks/'+b.id+'/resolve','POST',{choice}); await carregarTarefas();
+            }));
+        }
         day.append(row);
     }
 }

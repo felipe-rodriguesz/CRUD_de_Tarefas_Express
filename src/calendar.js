@@ -100,7 +100,7 @@ async function sendBlock(conn,user,id) {
     return transaction(async client=>{
         const result=await client.query('SELECT b.*, t.titulo FROM agenda_blocos b LEFT JOIN tarefas t ON t.id=b.tarefa_id WHERE b.id=$1 AND b.usuario_id=$2 FOR UPDATE OF b',[id,user]);
         const b=result.rows[0];
-        if(!b || ['ok','conflito'].includes(b.estado)) return b;
+        if(!b || (b.tarefa_id && ['ok','conflito'].includes(b.estado))) return b;
         const path=eventPath(b), remoteId=eventId(b);
         const removing=b.estado==='cancelar' || !b.tarefa_id;
         const creating=b.estado==='criar' && !removing;
@@ -149,4 +149,79 @@ agenda.delete('/blocks/:id',async(req,res)=>{
 agenda.get('/blocks',async(req,res)=>{
     const {rows}=await db.query('SELECT b.*,t.titulo FROM agenda_blocos b LEFT JOIN tarefas t ON t.id=b.tarefa_id WHERE b.usuario_id=$1 ORDER BY inicio',[req.usuarioId]);
     res.json(rows);
+});
+
+async function applyRemote(client, block, event) {
+    if(event.status === 'cancelled') {
+        await client.query('DELETE FROM agenda_blocos WHERE id=$1',[block.id]);
+        return;
+    }
+    const start=event.start?.dateTime || event.start?.date;
+    const end=event.end?.dateTime || event.end?.date;
+    if(!start || !end) fail(502,'Horário remoto incompleto');
+    const zone=event.start.timeZone || block.fuso;
+    // Eventos de dia inteiro usam meia-noite no calendário local.
+    await client.query("UPDATE agenda_blocos SET inicio=CASE WHEN length($2::text)=10 THEN $2::date::timestamp AT TIME ZONE $4 ELSE $2::timestamptz END,"+
+        "fim=CASE WHEN length($3::text)=10 THEN $3::date::timestamp AT TIME ZONE $4 ELSE $3::timestamptz END,"+
+        "fuso=$4,etag=$5,estado='ok',remoto=NULL WHERE id=$1",[block.id,start,end,zone,event.etag]);
+}
+
+async function pullCalendar(conn,user,calendar) {
+    await transaction(async client=>{
+        await client.query('INSERT INTO agenda_sync(usuario_id,calendario) VALUES($1,$2) ON CONFLICT DO NOTHING',[user,calendar]);
+        const state=await client.query('SELECT token FROM agenda_sync WHERE usuario_id=$1 AND calendario=$2 FOR UPDATE',[user,calendar]);
+        let token=state.rows[0].token;
+        const {rows}=await client.query('SELECT * FROM agenda_blocos WHERE usuario_id=$1 AND calendario=$2 FOR UPDATE',[user,calendar]);
+        const byEvent=new Map(rows.map(b=>[eventId(b),b]));
+        let pageToken, next;
+        const seen=new Set();
+        do {
+            const query=new URLSearchParams({showDeleted:'true',maxResults:'2500'});
+            if(token) query.set('syncToken',token);
+            if(pageToken) query.set('pageToken',pageToken);
+            const response=await conn.request('/calendars/'+encodeURIComponent(calendar)+'/events?'+query);
+            if(response.status===410 && token) {token=null; pageToken=null; seen.clear(); continue;}
+            if(!response.ok) fail(502,'Falha ao sincronizar calendário');
+            const page=await response.json();
+            for(const event of page.items || []) {
+                const b=byEvent.get(event.id);
+                if(!b) continue;
+                seen.add(event.id);
+                if(b.etag===event.etag || b.estado==='criar') continue;
+                if(b.estado==='ok' || event.status==='cancelled') await applyRemote(client,b,event);
+                else await client.query("UPDATE agenda_blocos SET estado='conflito',remoto=$2 WHERE id=$1",[b.id,event]);
+            }
+            pageToken=page.nextPageToken;
+            next=page.nextSyncToken;
+            if(!pageToken) break;
+        } while(true);
+        if(!next) fail(502,'Google não retornou o token de sincronização');
+        if(!token) {
+            for(const b of rows) if(b.estado==='ok' && !seen.has(eventId(b))) await client.query('DELETE FROM agenda_blocos WHERE id=$1',[b.id]);
+        }
+        await client.query('UPDATE agenda_sync SET token=$3, ultima=now() WHERE usuario_id=$1 AND calendario=$2',[user,calendar,next]);
+    });
+}
+agenda.post('/sync',async(req,res)=>{
+    const user=req.usuarioId, conn=await connection(user);
+    const result=await db.query('SELECT DISTINCT calendario FROM agenda_blocos WHERE usuario_id=$1',[user]);
+    const calendars=new Set(result.rows.map(c=>c.calendario));
+    if(conn.calendar) calendars.add(conn.calendar);
+    for(const calendar of calendars) await pullCalendar(conn,user,calendar);
+    const pending=await db.query("SELECT id FROM agenda_blocos WHERE usuario_id=$1 AND (estado NOT IN ('conflito','ok') OR tarefa_id IS NULL)",[user]);
+    for(const row of pending.rows) await sendBlock(conn,user,row.id);
+    res.json({ultima:new Date().toISOString()});
+});
+agenda.post('/blocks/:id/resolve',async(req,res)=>{
+    const {choice}=req.body;
+    if(!['local','google'].includes(choice)) fail(400,'Escolha um horário');
+    await transaction(async client=>{
+        const found=await client.query("SELECT * FROM agenda_blocos WHERE id=$1 AND usuario_id=$2 AND estado='conflito' FOR UPDATE",[req.params.id,req.usuarioId]);
+        if(!found.rowCount) fail(404,'Conflito não encontrado');
+        const b=found.rows[0];
+        if(choice==='google') await applyRemote(client,b,b.remoto);
+        else await client.query("UPDATE agenda_blocos SET etag=$2,estado='editar',remoto=NULL WHERE id=$1",[b.id,b.remoto.etag]);
+    });
+    if(choice==='local') await sendBlock(await connection(req.usuarioId),req.usuarioId,req.params.id);
+    res.json('Escolha registrada');
 });

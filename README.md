@@ -130,3 +130,5 @@ Preencha a estimativa em minutos e use Tempo disponível para encontrar tarefas 
 Na Semana, configure a capacidade de cada dia em minutos. A soma conta as etapas pendentes planejadas e indica itens sem estimativa.
 
 Google Agenda é opcional. Ative Calendar API no Google Cloud, configure um cliente OAuth Web com a URL GOOGLE_REDIRECT_URI exata e as variáveis de .env.example. Gere CALENDAR_KEY com node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))". Em Semana conecte a conta e escolha um calendário com escrita. Reserve horários nos cartões e reagende ou cancele na Semana. Use uma conta e calendário de testes para validar o callback em cada ambiente.
+
+Ao abrir a Semana ou acionar Sincronizar agora, o app busca mudanças nos calendários vinculados. Mudanças concorrentes oferecem escolha entre o horário local e o do Google. Remover o evento preserva a tarefa.
