@@ -1,3 +1,4 @@
+import { agenda } from './calendar.js';
 import { planning } from './planning.js';
 import express from 'express';
 import cors from 'cors';
@@ -100,6 +101,7 @@ const globalLimiter = rateLimit({
 });
 app.use(globalLimiter);
 
+app.use('/agenda', agenda);
 app.use('/planning', planning);
 app.use(rotas);
 
@@ -107,7 +109,7 @@ app.use(rotas);
 // SEGURANÇA: Error Handler Global
 // ==========================================
 app.use((err, req, res, next) => {
-    if (err.status === 400) return res.status(400).json({ mensagem: err.message });
+    if ([400,404,409,502,503].includes(err.status)) return res.status(err.status).json({ mensagem: err.message });
     console.error('Erro não tratado:', err.message);
     res.status(500).json({ sucesso: false, mensagem: 'Erro interno do servidor.' });
 });

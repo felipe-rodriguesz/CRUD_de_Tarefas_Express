@@ -128,3 +128,5 @@ Semana agrupa os sete dias a partir de segunda. Ajuste o fuso e use Mover para o
 Preencha a estimativa em minutos e use Tempo disponível para encontrar tarefas pendentes que caibam no seu intervalo.
 
 Na Semana, configure a capacidade de cada dia em minutos. A soma conta as etapas pendentes planejadas e indica itens sem estimativa.
+
+Google Agenda é opcional. Ative Calendar API no Google Cloud, configure um cliente OAuth Web com a URL GOOGLE_REDIRECT_URI exata e as variáveis de .env.example. Gere CALENDAR_KEY com node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))". Em Semana conecte a conta e escolha um calendário com escrita. Reserve horários nos cartões e reagende ou cancele na Semana. Use uma conta e calendário de testes para validar o callback em cada ambiente.
