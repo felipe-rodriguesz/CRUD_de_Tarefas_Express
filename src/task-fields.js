@@ -11,6 +11,7 @@ const rules = {
     titulo: v => typeof v === 'string' && v.trim().length > 0,
     descricao: v => typeof v === 'string',
     prioridade: v => v === null || ['alta', 'media', 'baixa'].includes(v),
+    planejado: v => v === null || calendarDate(v),
     prazo: v => v === null || calendarDate(v)
 };
 

@@ -206,4 +206,11 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
         expect(result.body.data[0].id).toBe(main.id);
         expect(result.body.data[0].etapas).toHaveLength(1);
     });
+    it('planeja uma etapa sem alterar o prazo', async () => {
+        const child = (await request(app).get('/tasks?search=exclusiva').set('Cookie',cookieBot)).body.data[0].etapas[0];
+        await request(app).patch('/tasks/'+child.id).set('Cookie',cookieBot).send({prazo:'2030-05-10',planejado:'2030-05-08'}).expect(200);
+        const { body } = await request(app).get('/tasks?view=hoje&today=2030-05-08').set('Cookie',cookieBot);
+        expect(body.data.map(t=>t.id)).toEqual([child.id]);
+        expect(body.data[0].prazo).toBe('2030-05-10');
+    });
 });

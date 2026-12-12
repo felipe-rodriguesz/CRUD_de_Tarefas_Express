@@ -44,3 +44,7 @@ dialog form, dialog label { display: grid; gap: .5rem; }
 dialog form { gap: .8rem; }
 dialog input, dialog select, #ordem { color: #161616; background: #fff; border: 1px solid #aaa; border-radius: .4rem; padding: .4rem; }
 dialog button, .planner-actions button { padding: .4rem .7rem; border: 1px solid currentColor; border-radius: .5rem; }
+
+.planner-actions { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin:.5rem 0; }
+#views { background:#242127; color:white; border-radius:1rem; padding:.6rem; }
+#views [aria-pressed=true] { background:#e5ff7f; color:#171717; }

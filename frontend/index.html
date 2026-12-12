@@ -173,14 +173,14 @@
             <div class="container mx-auto max-w-7xl px-6 mt-8 flex flex-col lg:flex-row gap-8 items-start relative z-20">
                 
                 <!-- COLUNA ESQUERDA: Formulário para Adicionar -->
-                <div class="w-full lg:w-[350px] lg:sticky lg:top-28 lg:shrink-0">
+                <div class="order-2 lg:order-1 w-full lg:w-[300px] lg:sticky lg:top-28 lg:shrink-0">
                     <form id="form-tarefa" class="flex flex-col gap-4 bg-white dark:bg-dm-surface p-6 rounded-[24px] border border-figma-border dark:border-dm-border shadow-sm">
                         <div class="flex items-center gap-2 mb-2 px-1">
                             <i data-lucide="plus-circle" class="w-5 h-5 text-figma-dark dark:text-figma-accent"></i>
                             <h3 class="text-[16px] font-bold text-figma-dark dark:text-figma-accent uppercase tracking-wider">Nova Tarefa</h3>
                         </div>
                         <input type="text" id="tarefa-titulo" placeholder="Título da tarefa..." required class="w-full px-4 py-3.5 rounded-xl border border-transparent bg-figma-bg dark:bg-dm-bg outline-none focus:border-figma-border dark:focus:border-dm-border focus:bg-white dark:focus:bg-dm-surface font-semibold text-[16px] transition-all dark:text-dm-text dark:placeholder:text-dm-muted">
-                        <textarea id="tarefa-descricao" placeholder="Descrição (opcional)" rows="3" class="w-full px-4 py-3.5 rounded-xl border border-transparent bg-figma-bg dark:bg-dm-bg outline-none focus:border-figma-border dark:focus:border-dm-border focus:bg-white dark:focus:bg-dm-surface resize-none text-[15px] transition-all dark:text-dm-text dark:placeholder:text-dm-muted"></textarea>
+                        <details><summary>Descrição</summary><textarea id="tarefa-descricao" placeholder="Descrição (opcional)" rows="3" class="w-full px-4 py-3.5 rounded-xl border border-transparent bg-figma-bg dark:bg-dm-bg outline-none focus:border-figma-border dark:focus:border-dm-border focus:bg-white dark:focus:bg-dm-surface resize-none text-[15px] transition-all dark:text-dm-text dark:placeholder:text-dm-muted"></textarea></details>
                         <button type="submit" class="w-full py-4 mt-2 bg-figma-dark dark:bg-figma-accent text-white dark:text-figma-dark rounded-xl font-bold flex justify-center items-center gap-2 hover:bg-opacity-90 dark:hover:bg-opacity-90 transition-all text-[16px]">
                             <i data-lucide="plus" class="w-5 h-5"></i> Adicionar
                         </button>
@@ -188,11 +188,13 @@
                 </div>
 
                 <!-- COLUNA DIREITA: Lista de Tarefas -->
-                <div class="w-full lg:flex-1 flex flex-col">
+                <div class="order-1 lg:order-2 w-full min-w-0 lg:flex-1 flex flex-col">
+                    <nav id="views" class="planner-actions" aria-label="Visualizações"></nav>
+                    <section id="view-tools"></section>
                     <!-- Título da Lista -->
                     <div class="flex justify-between items-center mb-6 px-1">
                         <!-- Abaixo de lg, o título fica sobre o fundo claro; a partir de lg, sobre a faixa preta -->
-                        <h3 class="text-[24px] sm:text-[28px] font-bold text-figma-dark dark:text-white lg:text-white">Tarefas</h3><label>Ordenar <select id="ordem"><option value="recentes">Recentes</option><option value="prazo">Por prazo</option><option value="prioridade">Por prioridade</option></select></label>
+                        <h3 class="text-[24px] sm:text-[28px] font-bold text-figma-dark dark:text-white lg:text-white" id="view-title">Todas</h3><label>Ordenar <select id="ordem"><option value="recentes">Recentes</option><option value="prazo">Por prazo</option><option value="prioridade">Por prioridade</option></select></label>
                     </div>
 
                     <!-- LISTA onde as tarefas vão aparecer dinamicamente (Grid em telas maiores) -->

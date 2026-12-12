@@ -344,7 +344,7 @@ function mostrarSkeleton() {
 
 // Essa função será chamada sempre que precisarmos mostrar ou esconder as tarefas
 function alternarTelas(usuarioLogado) {
-    if (!usuarioLogado) { ultimaConsulta++; paginas = 1; buscaAtual = ""; inputPesquisa.value = ""; listaTarefasHTML.replaceChildren(); }
+    if (!usuarioLogado) { activeView = "todas"; expanded.clear(); byId("view-title").textContent = "Todas"; viewNav(); ultimaConsulta++; paginas = 1; buscaAtual = ""; inputPesquisa.value = ""; listaTarefasHTML.replaceChildren(); }
     if (usuarioLogado) {
         authSection.classList.add("hidden");
         tasksSection.classList.remove("hidden");
@@ -489,7 +489,7 @@ async function carregarTarefas(textoBusca = buscaAtual) {
         const tarefasArray = [];
         let total = 0;
         for (let page = 1; page <= paginas; page++) {
-            const params = new URLSearchParams({ search: textoBusca, page, sort: ordem.value, limit: 10 });
+            const params = new URLSearchParams({ search: textoBusca, page, view: activeView, today: todayISO(), sort: ordem.value, limit: 10 });
             const resposta = await fetch('/tasks?' + params);
             if (consulta !== ultimaConsulta) return;
             if (resposta.status === 401) { alternarTelas(false); return; }
