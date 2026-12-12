@@ -479,6 +479,12 @@ async function carregarTarefas(textoBusca = buscaAtual) {
     buscaAtual = textoBusca;
     const consulta = ++ultimaConsulta;
     mais.disabled = true;
+    byId('view-tools').replaceChildren();
+    if (activeView === 'semana') {
+        mais.hidden = true;
+        try { await showWeek(consulta); } catch (error) { if (consulta === ultimaConsulta) mostrarToast(error.message, 'erro'); }
+        return;
+    }
     // Atualiza o nome do usuário na tela
     const userGreeting = document.getElementById("user-greeting");
     if (userGreeting) {

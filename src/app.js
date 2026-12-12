@@ -1,3 +1,4 @@
+import { planning } from './planning.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -99,6 +100,7 @@ const globalLimiter = rateLimit({
 });
 app.use(globalLimiter);
 
+app.use('/planning', planning);
 app.use(rotas);
 
 // ==========================================

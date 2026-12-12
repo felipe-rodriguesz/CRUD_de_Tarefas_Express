@@ -48,3 +48,5 @@ dialog button, .planner-actions button { padding: .4rem .7rem; border: 1px solid
 .planner-actions { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin:.5rem 0; }
 #views { background:#242127; color:white; border-radius:1rem; padding:.6rem; }
 #views [aria-pressed=true] { background:#e5ff7f; color:#171717; }
+
+.week-day { grid-column:1/-1; border-radius:.8rem; background:white; padding:1rem; } .dark .week-day { background:#2b2533; } .week-day h3 { font-weight:700; }
