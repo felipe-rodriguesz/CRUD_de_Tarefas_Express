@@ -127,7 +127,7 @@ function steps(container, task) {
 }
 
 let activeView = 'todas';
-const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas' };
+const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas', semana: 'Semana' };
 let timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 function todayISO() {
     const parts = new Intl.DateTimeFormat('en', { timeZone, year:'numeric', month:'2-digit', day:'2-digit' })
@@ -150,3 +150,50 @@ function viewNav() {
     }
 }
 viewNav();
+
+let weekOffset = 0;
+function shiftDate(iso, days) {
+    const date = new Date(iso + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0,10);
+}
+async function showWeek(version) {
+    const prefs = await api('/planning/preferences');
+    if (version !== ultimaConsulta) return;
+    timeZone = prefs.fuso || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const today = todayISO();
+    const start = shiftDate(today, weekOffset * 7 - (new Date(today).getUTCDay() + 6) % 7);
+    const week = await api('/planning/week?start=' + start);
+    if (version !== ultimaConsulta) return;
+    const tools = byId('view-tools');
+    tools.className = 'planner-actions';
+    for (const [label,delta] of [['Semana anterior',-1],['Próxima semana',1]]) {
+        tools.append(action(label, () => { weekOffset += delta; return carregarTarefas(); }));
+    }
+    tools.append(action('Fuso · ' + timeZone, async () => {
+        const values = await editor('Fuso horário', [{key:'fuso',label:'Fuso IANA',required:true}], {fuso:timeZone});
+        if (values) { await api('/planning/preferences','PATCH',values); await carregarTarefas(); }
+    }));
+    const list = byId('lista-tarefas');
+    list.replaceChildren();
+    for (let i=0; i<7; i++) {
+        const iso = shiftDate(start,i);
+        const day = element('li');
+        day.className = 'week-day';
+        const label = new Intl.DateTimeFormat('pt-BR',{weekday:'long', day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(iso));
+        day.append(element('h3', label));
+        const tasks = week.tarefas.filter(t => t.planejado === iso || t.prazo === iso);
+        for (const task of tasks) {
+            const row = element('div');
+            row.className = 'planner-actions';
+            row.append(element('strong',task.titulo), element('span', [task.principal,
+                task.planejado === iso && 'Planejada', task.prazo === iso && 'Vencimento'].filter(Boolean).join(' · ')),
+                action('Mover para outro dia', async () => {
+                    const date = await editor('Mover tarefa', [planningFields.find(f => f.key === 'planejado')], task);
+                    if (date) { await api('/tasks/'+task.id,'PATCH',{planejado:date.planejado || null}); await carregarTarefas(); }
+                }));
+            day.append(row);
+        }
+        list.append(day);
+    }
+}
