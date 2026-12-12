@@ -221,4 +221,15 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
             expect(body.total).toBe(count);
         }
     });
+    it('mantém o dia original nos meses curtos e evita duplicar a próxima ocorrência', async () => {
+        const {nextDate}=await import('../src/recurrence.js');
+        const rule={modo:'fixa',unidade:'mes',intervalo:1,dia:31};
+        expect(nextDate(rule,'2030-01-31','2030-02-01')).toBe('2030-02-28');
+        expect(nextDate(rule,'2030-02-28','2030-02-28')).toBe('2030-03-31');
+        const task=(await request(app).get('/tasks').set('Cookie',cookieBot)).body.data[0];
+        await request(app).patch('/tasks/'+task.id).set('Cookie',cookieBot)
+            .send({recorrencia:{modo:'conclusao',unidade:'dia',intervalo:90}}).expect(200);
+        await Promise.all([1,2].map(()=>request(app).patch('/tasks/'+task.id+'/complete').set('Cookie',cookieBot).expect(200)));
+        expect((await db.query('SELECT id FROM tarefas WHERE anterior_id=$1',[task.id])).rowCount).toBe(1);
+    });
 });

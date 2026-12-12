@@ -82,6 +82,7 @@ async function editPlanning(task) {
 function taskExtras(container, task) {
     const labels = [task.minutos && task.minutos + " min", task.principal, task.planejado && "Planejada para " + task.planejado, task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
     container.append(element('p', labels.filter(Boolean).join(' · ')));
+    container.append(action(task.recorrencia ? "Editar repetição" : "Repetir",()=>repeatTask(task)));
     container.append(action("Reservar horário", () => reserve(task)));
     if (activeView === "todas") steps(container, task);
 }
@@ -217,4 +218,15 @@ async function showWeek(version) {
         showBlocks(day,iso,blocks);
         list.append(day);
     }
+}
+
+async function repeatTask(task) {
+    const values=await editor('Repetição',[
+        {key:'unidade',label:'Repetir',options:[['','Encerrar repetição'],['dia','Dias'],['semana','Semanas'],['mes','Meses']]},
+        {key:'intervalo',label:'A cada',type:'number',min:1,required:true},
+        {key:'modo',label:'Contar a partir de',options:[['fixa','Data prevista'],['conclusao','Conclusão']]}
+    ],{intervalo:1,modo:'fixa',...task.recorrencia});
+    if(!values) return;
+    await api('/tasks/'+task.id,'PATCH',{recorrencia:values.unidade ? {...values,intervalo:Number(values.intervalo)} : null});
+    await carregarTarefas();
 }
