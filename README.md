@@ -136,3 +136,5 @@ Ao abrir a Semana ou acionar Sincronizar agora, o app busca mudanças nos calend
 Em Repetir escolha dias, semanas ou meses e contagem pelo vencimento ou conclusão. A conclusão registra o histórico e cria uma próxima ocorrência, com etapas pendentes.
 
 Salve uma tarefa principal como modelo pessoal. Criar a partir de modelo copia texto, prioridade, estimativa e etapas. Salvar com o mesmo nome atualiza o modelo.
+
+Aguardar resposta registra a dependência e a data para cobrar. Aguardando permite adiar ou retomar. Hoje mostra cobranças e prazos vencidos.

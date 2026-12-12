@@ -242,4 +242,13 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
         expect(a.body.id).not.toBe(b.body.id);
         expect(a.body.prazo).toBeNull();
     });
+    it('aguardar remove sugestões e preserva cobrança e vencimento', async () => {
+        const task=(await request(app).get('/tasks').set('Cookie',cookieBot)).body.data[0];
+        await request(app).patch('/tasks/'+task.id).set('Cookie',cookieBot)
+            .send({aguardando:'Oficina',acompanhar:'2030-05-10',prazo:'2030-05-08',minutos:5}).expect(200);
+        for(const [query,visible] of [['view=tempo',false],['view=aguardando',true],['view=hoje&today=2030-05-09',true]]) {
+            const result=await request(app).get('/tasks?'+query).set('Cookie',cookieBot);
+            expect(result.body.data.some(t=>t.id===task.id)).toBe(visible);
+        }
+    });
 });

@@ -21,11 +21,12 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     function bind(value) { values.push(value); return '$' + values.length; }
     const view = options.view || 'todas';
     if (view === 'todas') filters.push('t.pai_id IS NULL');
-    if (view === 'tempo') filters.push("t.status='PENDENTE' AND t.minutos <= " + bind(options.minutes));
-    if (view === 'entrada') filters.push("t.status='PENDENTE' AND t.prazo IS NULL AND t.planejado IS NULL");
+    if (view === 'aguardando') filters.push("t.aguardando IS NOT NULL AND t.status='PENDENTE'");
+    if (view === 'tempo') filters.push("t.status='PENDENTE' AND t.aguardando IS NULL AND t.minutos <= " + bind(options.minutes));
+    if (view === 'entrada') filters.push("t.status='PENDENTE' AND t.aguardando IS NULL AND t.prazo IS NULL AND t.planejado IS NULL");
     if (view === 'hoje') {
         const today = bind(options.today);
-        filters.push("t.status='PENDENTE' AND (t.prazo <= " + today + " OR t.planejado <= " + today + ")");
+        filters.push("t.status='PENDENTE' AND (t.prazo <= " + today + " OR (t.aguardando IS NULL AND t.planejado <= " + today + ") OR t.acompanhar <= " + today + ")");
     }
     if (pesquisa) {
         const term = bind('%' + pesquisa + '%');
