@@ -115,8 +115,10 @@ rotas.get('/tasks', async(req, res) => {
         return res.status(400).json('Consulta inválida');
     }
     const { view = 'todas', today = new Date().toISOString().slice(0,10) } = req.query;
-    if (!['todas','entrada','hoje'].includes(view) || !calendarDate(today)) return res.status(400).json('Visão ou dia inválido');
-    const tarefas = await listTasks(search, page, limit, req.usuarioId, { sort, view, today });
+    if (!['todas','entrada','hoje','tempo'].includes(view) || !calendarDate(today)) return res.status(400).json('Visão ou dia inválido');
+    const minutes = Number(req.query.minutes ?? 20);
+    if (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 2147483647) return res.status(400).json('Minutos inválidos');
+    const tarefas = await listTasks(search, page, limit, req.usuarioId, { sort, view, today, minutes });
     return res.status(200).json(tarefas);
 });
 

@@ -20,6 +20,7 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     function bind(value) { values.push(value); return '$' + values.length; }
     const view = options.view || 'todas';
     if (view === 'todas') filters.push('t.pai_id IS NULL');
+    if (view === 'tempo') filters.push("t.status='PENDENTE' AND t.minutos <= " + bind(options.minutes));
     if (view === 'entrada') filters.push("t.status='PENDENTE' AND t.prazo IS NULL AND t.planejado IS NULL");
     if (view === 'hoje') {
         const today = bind(options.today);
@@ -37,7 +38,7 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     };
     const from = ' FROM tarefas t WHERE ' + filters.join(' AND ');
     const count = await db.query('SELECT count(*)' + from, values);
-    const rows = await db.query('SELECT t.*, (SELECT p.titulo FROM tarefas p WHERE p.id=t.pai_id AND p.usuario_id=t.usuario_id) AS principal' + from + ' ORDER BY ' + orders[options.sort || 'recentes']
+    const rows = await db.query('SELECT t.*, (SELECT p.titulo FROM tarefas p WHERE p.id=t.pai_id AND p.usuario_id=t.usuario_id) AS principal' + from + ' ORDER BY ' + orders[view === 'tempo' ? 'prioridade' : options.sort || 'recentes']
         + ' LIMIT ' + bind(limit) + ' OFFSET ' + bind((page - 1) * limit), values);
     const children = await db.query('SELECT * FROM tarefas WHERE usuario_id=$1 AND pai_id=ANY($2::int[]) ORDER BY posicao,id',
         [usuarioId, rows.rows.map(t => t.id)]);

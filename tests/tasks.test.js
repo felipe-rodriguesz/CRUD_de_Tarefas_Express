@@ -213,4 +213,12 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
         expect(body.data.map(t=>t.id)).toEqual([child.id]);
         expect(body.data[0].prazo).toBe('2030-05-10');
     });
+    it('sugere apenas pendências que cabem no tempo', async () => {
+        const task = (await request(app).get('/tasks').set('Cookie',cookieBot)).body.data[0];
+        await request(app).patch('/tasks/'+task.id).set('Cookie',cookieBot).send({minutos:20,prioridade:'alta'}).expect(200);
+        for (const [minutes,count] of [[19,0],[20,1]]) {
+            const {body}=await request(app).get('/tasks?view=tempo&minutes='+minutes).set('Cookie',cookieBot);
+            expect(body.total).toBe(count);
+        }
+    });
 });
