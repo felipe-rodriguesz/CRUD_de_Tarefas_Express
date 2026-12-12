@@ -1,5 +1,5 @@
 import { transaction } from './database.js';
-import { taskFields, insertTask, patchTask } from './task-fields.js';
+import { calendarDate, taskFields, insertTask, patchTask } from './task-fields.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { STATUS, normalizarStatus, listTasks, updateTask, deleteTask, createUser, login } from './funcoes.js';
@@ -114,7 +114,9 @@ rotas.get('/tasks', async(req, res) => {
         !Number.isSafeInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1) {
         return res.status(400).json('Consulta inválida');
     }
-    const tarefas = await listTasks(search, page, limit, req.usuarioId, { sort });
+    const { view = 'todas', today = new Date().toISOString().slice(0,10) } = req.query;
+    if (!['todas','entrada','hoje'].includes(view) || !calendarDate(today)) return res.status(400).json('Visão ou dia inválido');
+    const tarefas = await listTasks(search, page, limit, req.usuarioId, { sort, view, today });
     return res.status(200).json(tarefas);
 });
 

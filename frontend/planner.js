@@ -3,6 +3,7 @@ const planningFields = [
     { key: 'titulo', label: 'Título', required: true },
     { key: 'descricao', label: 'Descrição' },
     { key: 'prioridade', label: 'Prioridade', options: [['','Sem prioridade'],['alta','Alta'],['media','Média'],['baixa','Baixa']] },
+    { key: 'planejado', label: 'Dia planejado', type: 'date' },
     { key: 'prazo', label: 'Prazo', type: 'date' }
 ];
 
@@ -78,9 +79,9 @@ async function editPlanning(task) {
 }
 
 function taskExtras(container, task) {
-    const labels = [task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
+    const labels = [task.principal, task.planejado && "Planejada para " + task.planejado, task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
     container.append(element('p', labels.filter(Boolean).join(' · ')));
-    steps(container, task);
+    if (activeView === "todas") steps(container, task);
 }
 
 async function addStep(task) {
@@ -124,3 +125,28 @@ function steps(container, task) {
     details.append(action('Adicionar etapa', () => addStep(task)));
     container.append(details);
 }
+
+let activeView = 'todas';
+const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas' };
+let timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+function todayISO() {
+    const parts = new Intl.DateTimeFormat('en', { timeZone, year:'numeric', month:'2-digit', day:'2-digit' })
+        .formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(p => [p.type,p.value]));
+    return [values.year,values.month,values.day].join('-');
+}
+function viewNav() {
+    byId('views').replaceChildren();
+    for (const [key, label] of Object.entries(viewNames)) {
+        const btn = action(label, async () => {
+            activeView = key;
+            paginas = 1;
+            byId('view-title').textContent = label;
+            viewNav();
+            await carregarTarefas();
+        });
+        btn.setAttribute('aria-pressed', activeView === key);
+        byId('views').append(btn);
+    }
+}
+viewNav();

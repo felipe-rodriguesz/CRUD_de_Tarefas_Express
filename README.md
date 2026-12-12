@@ -120,3 +120,5 @@ Consulte `/api-docs` para a documentação interativa. A especificação Swagger
 Crie tarefas só com o título. Em Editar, escolha prioridade e prazo. A lista oferece três ordenações. Use PATCH /tasks/:id para editar campos individualmente.
 
 Em Etapas, adicione, reordene e conclua partes de uma tarefa. A busca encontra também títulos e descrições das etapas.
+
+Entrada reúne tarefas sem datas. Hoje considera prazos e dias planejados até hoje. Todas mantém o histórico. O dia planejado é independente do prazo.
