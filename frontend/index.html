@@ -180,7 +180,7 @@
                             <h3 class="text-[16px] font-bold text-figma-dark dark:text-figma-accent uppercase tracking-wider">Nova Tarefa</h3>
                         </div>
                         <input type="text" id="tarefa-titulo" placeholder="Título da tarefa..." required class="w-full px-4 py-3.5 rounded-xl border border-transparent bg-figma-bg dark:bg-dm-bg outline-none focus:border-figma-border dark:focus:border-dm-border focus:bg-white dark:focus:bg-dm-surface font-semibold text-[16px] transition-all dark:text-dm-text dark:placeholder:text-dm-muted">
-                        <textarea id="tarefa-descricao" placeholder="Descrição da tarefa..." required rows="3" class="w-full px-4 py-3.5 rounded-xl border border-transparent bg-figma-bg dark:bg-dm-bg outline-none focus:border-figma-border dark:focus:border-dm-border focus:bg-white dark:focus:bg-dm-surface resize-none text-[15px] transition-all dark:text-dm-text dark:placeholder:text-dm-muted"></textarea>
+                        <textarea id="tarefa-descricao" placeholder="Descrição (opcional)" rows="3" class="w-full px-4 py-3.5 rounded-xl border border-transparent bg-figma-bg dark:bg-dm-bg outline-none focus:border-figma-border dark:focus:border-dm-border focus:bg-white dark:focus:bg-dm-surface resize-none text-[15px] transition-all dark:text-dm-text dark:placeholder:text-dm-muted"></textarea>
                         <button type="submit" class="w-full py-4 mt-2 bg-figma-dark dark:bg-figma-accent text-white dark:text-figma-dark rounded-xl font-bold flex justify-center items-center gap-2 hover:bg-opacity-90 dark:hover:bg-opacity-90 transition-all text-[16px]">
                             <i data-lucide="plus" class="w-5 h-5"></i> Adicionar
                         </button>
@@ -192,7 +192,7 @@
                     <!-- Título da Lista -->
                     <div class="flex justify-between items-center mb-6 px-1">
                         <!-- Abaixo de lg, o título fica sobre o fundo claro; a partir de lg, sobre a faixa preta -->
-                        <h3 class="text-[24px] sm:text-[28px] font-bold text-figma-dark dark:text-white lg:text-white">Tarefas Recentes</h3>
+                        <h3 class="text-[24px] sm:text-[28px] font-bold text-figma-dark dark:text-white lg:text-white">Tarefas</h3><label>Ordenar <select id="ordem"><option value="recentes">Recentes</option><option value="prazo">Por prazo</option><option value="prioridade">Por prioridade</option></select></label>
                     </div>
 
                     <!-- LISTA onde as tarefas vão aparecer dinamicamente (Grid em telas maiores) -->
@@ -210,6 +210,7 @@
 
     <!-- Lucide Icons (CDN) -->
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="planner.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

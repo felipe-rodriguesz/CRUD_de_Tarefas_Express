@@ -14,49 +14,25 @@ export function normalizarStatus(status) {
     return Object.values(STATUS).includes(texto) ? texto : null;
 }
 
-export async function createTask(titulo, descricao, usuario_id) {
-    const query = `INSERT INTO tarefas (titulo, descricao, usuario_id) VALUES ($1, $2, $3)`;
-    await db.query(query, [titulo, descricao, usuario_id]);
-}
-
-export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId) {
-    const offset = (page - 1) * limit;
-    let dados = [];
-    let total = 0;
-
+export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, options = {}) {
+    const values = [usuarioId];
+    const filters = ['t.usuario_id = $1'];
+    function bind(value) { values.push(value); return '$' + values.length; }
     if (pesquisa) {
-        const termo = `%${pesquisa}%`;
-        const resDados = await db.query(
-            `SELECT * FROM tarefas WHERE usuario_id = $1 AND (titulo ILIKE $2 OR descricao ILIKE $3) ORDER BY id DESC LIMIT $4 OFFSET $5`, 
-            [usuarioId, termo, termo, limit, offset]
-        );
-        dados = resDados.rows;
-
-        const resCount = await db.query(
-            `SELECT COUNT(*) as total FROM tarefas WHERE usuario_id = $1 AND (titulo ILIKE $2 OR descricao ILIKE $3)`, 
-            [usuarioId, termo, termo]
-        );
-        total = Number(resCount.rows[0].total);
-    } else {
-        const resDados = await db.query(
-            `SELECT * FROM tarefas WHERE usuario_id = $1 ORDER BY id DESC LIMIT $2 OFFSET $3`, 
-            [usuarioId, limit, offset]
-        );
-        dados = resDados.rows;
-
-        const resCount = await db.query(
-            `SELECT COUNT(*) as total FROM tarefas WHERE usuario_id = $1`,
-            [usuarioId]
-        );
-        total = Number(resCount.rows[0].total);
+        const term = bind('%' + pesquisa + '%');
+        filters.push('(t.titulo ILIKE ' + term + ' OR t.descricao ILIKE ' + term + ')');
     }
-    
-    return {
-        data: dados,
-        page: page,
-        limit: limit,
-        total: total
+    const priority = "CASE t.prioridade WHEN 'alta' THEN 1 WHEN 'media' THEN 2 WHEN 'baixa' THEN 3 ELSE 4 END";
+    const orders = {
+        recentes: 't.id DESC',
+        prazo: "(t.status = 'PENDENTE') DESC, t.prazo ASC NULLS LAST, t.id DESC",
+        prioridade: "(t.status = 'PENDENTE') DESC, " + priority + ', t.prazo ASC NULLS LAST, t.id DESC'
     };
+    const from = ' FROM tarefas t WHERE ' + filters.join(' AND ');
+    const count = await db.query('SELECT count(*)' + from, values);
+    const rows = await db.query('SELECT t.*' + from + ' ORDER BY ' + orders[options.sort || 'recentes']
+        + ' LIMIT ' + bind(limit) + ' OFFSET ' + bind((page - 1) * limit), values);
+    return { data: rows.rows, page, limit, total: Number(count.rows[0].count) };
 }
 
 export async function updateTask(id, novosDados, usuarioId) {

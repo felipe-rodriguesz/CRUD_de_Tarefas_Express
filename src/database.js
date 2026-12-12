@@ -4,6 +4,8 @@ dotenv.config();
 
 import pkg from 'pg';
 const { Pool } = pkg;
+// Datas de calendário devem atravessar a API sem conversão de fuso.
+pkg.types.setTypeParser(1082, value => value);
 
 const url = process.env.NODE_ENV === 'test' 
     ? process.env.TEST_DATABASE_URL 
