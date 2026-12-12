@@ -1,3 +1,4 @@
+import plannerApi from './planner-api.json' with { type: 'json' };
 import { agenda } from './calendar.js';
 import { planning } from './planning.js';
 import express from 'express';
@@ -45,6 +46,10 @@ const swaggerOptions = {
 };
 
 const swaggerDocs = swaggerJsDoc(swaggerOptions);
+
+for (const [path, operations] of Object.entries(plannerApi)) {
+    swaggerDocs.paths[path] = { ...swaggerDocs.paths[path], ...operations };
+}
 
 const app = express();
 app.use(cookieParser());
@@ -109,6 +114,9 @@ app.use(rotas);
 // SEGURANÇA: Error Handler Global
 // ==========================================
 app.use((err, req, res, next) => {
+    if (['23514','22007','22008','22P02','22003'].includes(err.code)) {
+        return res.status(400).json({mensagem:'Um dos campos informados é inválido.'});
+    }
     if ([400,404,409,502,503].includes(err.status)) return res.status(err.status).json({ mensagem: err.message });
     console.error('Erro não tratado:', err.message);
     res.status(500).json({ sucesso: false, mensagem: 'Erro interno do servidor.' });

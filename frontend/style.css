@@ -50,3 +50,11 @@ dialog button, .planner-actions button { padding: .4rem .7rem; border: 1px solid
 #views [aria-pressed=true] { background:#e5ff7f; color:#171717; }
 
 .week-day { grid-column:1/-1; border-radius:.8rem; background:white; padding:1rem; } .dark .week-day { background:#2b2533; } .week-day h3 { font-weight:700; }
+
+.task-menu button, #view-tools button, #use-template { margin:.2rem; padding:.35rem .55rem; border:1px solid currentColor; border-radius:.5rem; }
+summary { cursor:pointer; padding:.4rem 0; }
+button:focus-visible, summary:focus-visible, select:focus-visible { outline:3px solid #7559bb; outline-offset:2px; }
+#view-tools:not(:empty) { background:#fff; color:#19171d; border-radius:.8rem; padding:.6rem; }
+.dark #view-tools:not(:empty) { background:#2b2533; color:white; }
+#agenda-status { font-size:.9rem; }
+[hidden] { display:none !important; }

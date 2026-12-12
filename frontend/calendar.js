@@ -1,3 +1,4 @@
+const pendingReservations = new Map();
 async function reserve(task, block) {
     const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const localInput = value => {
@@ -10,10 +11,13 @@ async function reserve(task, block) {
         {key:'fim',label:'Fim',type:'datetime-local',required:true}
     ],{inicio:localInput(block?.inicio),fim:localInput(block?.fim)});
     if (!values) return;
-    const id=block?.id || crypto.randomUUID();
-    await api('/agenda/blocks/'+id,'PUT',{tarefa_id:task.id,fuso:browserZone,
+    const fingerprint=JSON.stringify([task.id,values.inicio,values.fim,browserZone]);
+    const id=block?.id || pendingReservations.get(fingerprint) || crypto.randomUUID();
+    if(!block) pendingReservations.set(fingerprint,id);
+    const result=await api('/agenda/blocks/'+id,'PUT',{tarefa_id:task.id,fuso:browserZone,
         inicio:new Date(values.inicio).toISOString(),fim:new Date(values.fim).toISOString()});
-    mostrarToast('Reserva salva','sucesso');
+    pendingReservations.delete(fingerprint);
+    mostrarToast(result.estado === 'ok' ? 'Reserva salva' : 'Confira a reserva na Semana', result.estado === 'ok' ? 'sucesso' : 'info');
     await carregarTarefas();
 }
 

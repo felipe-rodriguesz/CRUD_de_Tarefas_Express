@@ -138,3 +138,7 @@ Em Repetir escolha dias, semanas ou meses e contagem pelo vencimento ou conclus�
 Salve uma tarefa principal como modelo pessoal. Criar a partir de modelo copia texto, prioridade, estimativa e etapas. Salvar com o mesmo nome atualiza o modelo.
 
 Aguardar resposta registra a dependência e a data para cobrar. Aguardando permite adiar ou retomar. Hoje mostra cobranças e prazos vencidos.
+
+Abra Revisão semanal para resolver atrasadas, Entrada, acompanhamentos e principais prontas. As decisões são salvas a cada ação. Consulte Arquivadas para restaurar tarefas.
+
+Requer Node.js 22.12+ e PostgreSQL. A documentação de filtros, modelos e Agenda está em /api-docs. Para validar uma publicação, acompanhe erros HTTP das rotas de lista e de sincronização, o log de inicialização das migrações e as reservas pendentes exibidas na Semana.

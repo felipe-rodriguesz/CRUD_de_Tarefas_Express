@@ -17,6 +17,10 @@ const authLimiter = rateLimit({
 
 export const rotas = Router();
 rotas.use('/tasks', verificarToken);
+rotas.param('id',(req,res,next,id)=>{
+    if(!/^\d+$/.test(id) || Number(id)>2147483647) return res.status(400).json('ID inválido');
+    next();
+});
 
 /**
  * @swagger
@@ -25,7 +29,7 @@ rotas.use('/tasks', verificarToken);
  *     summary: Cria uma nova tarefa
  *     tags: [Tarefas]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -62,9 +66,9 @@ rotas.put('/tasks/:id/etapas', async (req, res) => {
         const parent = await client.query('SELECT id FROM tarefas WHERE id=$1 AND usuario_id=$2 AND pai_id IS NULL FOR UPDATE',
             [req.params.id, req.usuarioId]);
         if (!parent.rowCount) return 404;
-        const children = await client.query('SELECT id FROM tarefas WHERE pai_id=$1 AND usuario_id=$2 FOR UPDATE', [req.params.id, req.usuarioId]);
+        const children = await client.query('SELECT id FROM tarefas WHERE pai_id=$1 AND usuario_id=$2 AND NOT arquivada FOR UPDATE', [req.params.id, req.usuarioId]);
         if (ids.length !== children.rowCount || children.rows.some(c => !ids.includes(c.id))) return 409;
-        await client.query('UPDATE tarefas SET posicao=array_position($1::int[],id) WHERE pai_id=$2 AND usuario_id=$3',
+        await client.query('UPDATE tarefas SET posicao=array_position($1::int[],id) WHERE pai_id=$2 AND usuario_id=$3 AND NOT arquivada',
             [ids, req.params.id, req.usuarioId]);
         return 200;
     });
@@ -83,7 +87,7 @@ rotas.post('/tasks', async(req, res) => {
  *     summary: Lista as tarefas do usuário logado
  *     tags: [Tarefas]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     parameters:
  *       - in: query
  *         name: search
@@ -115,7 +119,7 @@ rotas.get('/tasks', async(req, res) => {
         return res.status(400).json('Consulta inválida');
     }
     const { view = 'todas', today = new Date().toISOString().slice(0,10) } = req.query;
-    if (!['todas','entrada','hoje','tempo','aguardando'].includes(view) || !calendarDate(today)) return res.status(400).json('Visão ou dia inválido');
+    if (!['todas','entrada','hoje','tempo','aguardando','arquivadas'].includes(view) || !calendarDate(today)) return res.status(400).json('Visão ou dia inválido');
     const minutes = Number(req.query.minutes ?? 20);
     if (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 2147483647) return res.status(400).json('Minutos inválidos');
     const tarefas = await listTasks(search, page, limit, req.usuarioId, { sort, view, today, minutes });
@@ -129,7 +133,7 @@ rotas.get('/tasks', async(req, res) => {
  *     summary: Exclui uma tarefa específica
  *     tags: [Tarefas]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -158,7 +162,7 @@ rotas.delete('/tasks/:id', async(req, res) => {
  *     summary: Atualiza o título e/ou descrição de uma tarefa, ou o status
  *     tags: [Tarefas]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -227,7 +231,7 @@ rotas.put('/tasks/:id', async(req, res) => {
  *     summary: Marca uma tarefa como concluída
  *     tags: [Tarefas]
  *     security:
- *       - bearerAuth: []
+ *       - cookieAuth: []
  *     parameters:
  *       - in: path
  *         name: id

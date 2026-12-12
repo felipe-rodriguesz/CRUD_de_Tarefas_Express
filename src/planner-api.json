@@ -1,0 +1,903 @@
+{
+  "/tasks": {
+    "post": {
+      "summary": "Criar uma tarefa com título obrigatório",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "titulo": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "prioridade": {
+                  "type": "string",
+                  "enum": [
+                    "alta",
+                    "media",
+                    "baixa"
+                  ],
+                  "nullable": true
+                },
+                "prazo": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "planejado": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "minutos": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "recorrencia": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "unidade": {
+                      "enum": [
+                        "dia",
+                        "semana",
+                        "mes"
+                      ]
+                    },
+                    "intervalo": {
+                      "type": "integer"
+                    },
+                    "modo": {
+                      "enum": [
+                        "fixa",
+                        "conclusao"
+                      ]
+                    }
+                  }
+                },
+                "aguardando": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "acompanhar": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "arquivada": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "get": {
+      "summary": "Consultar tarefas paginadas",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "page",
+          "in": "query",
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "search",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "view",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "todas",
+              "hoje",
+              "entrada",
+              "tempo",
+              "aguardando",
+              "arquivadas"
+            ]
+          }
+        },
+        {
+          "name": "sort",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "recentes",
+              "prazo",
+              "prioridade"
+            ]
+          }
+        },
+        {
+          "name": "today",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        {
+          "name": "minutes",
+          "in": "query",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ]
+    }
+  },
+  "/tasks/{id}": {
+    "patch": {
+      "summary": "Editar ou limpar campos de planejamento",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "titulo": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "prioridade": {
+                  "type": "string",
+                  "enum": [
+                    "alta",
+                    "media",
+                    "baixa"
+                  ],
+                  "nullable": true
+                },
+                "prazo": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "planejado": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "minutos": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "recorrencia": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "unidade": {
+                      "enum": [
+                        "dia",
+                        "semana",
+                        "mes"
+                      ]
+                    },
+                    "intervalo": {
+                      "type": "integer"
+                    },
+                    "modo": {
+                      "enum": [
+                        "fixa",
+                        "conclusao"
+                      ]
+                    }
+                  }
+                },
+                "aguardando": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "acompanhar": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "arquivada": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/tasks/{id}/etapas": {
+    "post": {
+      "summary": "Adicionar etapa",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "201": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "titulo": {
+                  "type": "string"
+                },
+                "descricao": {
+                  "type": "string"
+                },
+                "prioridade": {
+                  "type": "string",
+                  "enum": [
+                    "alta",
+                    "media",
+                    "baixa"
+                  ],
+                  "nullable": true
+                },
+                "prazo": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "planejado": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "minutos": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "recorrencia": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "unidade": {
+                      "enum": [
+                        "dia",
+                        "semana",
+                        "mes"
+                      ]
+                    },
+                    "intervalo": {
+                      "type": "integer"
+                    },
+                    "modo": {
+                      "enum": [
+                        "fixa",
+                        "conclusao"
+                      ]
+                    }
+                  }
+                },
+                "aguardando": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "acompanhar": {
+                  "type": "string",
+                  "format": "date",
+                  "nullable": true
+                },
+                "arquivada": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "put": {
+      "summary": "Reordenar todas as etapas",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/planning/preferences": {
+    "get": {
+      "summary": "Consultar fuso e capacidade",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      }
+    },
+    "patch": {
+      "summary": "Alterar fuso ou capacidade semanal",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "fuso": {
+                  "type": "string"
+                },
+                "capacidade": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "minItems": 7,
+                  "maxItems": 7
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/planning/week": {
+    "get": {
+      "summary": "Planejamento da semana",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "start",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      ]
+    }
+  },
+  "/planning/review": {
+    "get": {
+      "summary": "Grupos da revisão semanal",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "today",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      ]
+    }
+  },
+  "/planning/templates": {
+    "get": {
+      "summary": "Listar modelos",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      }
+    },
+    "post": {
+      "summary": "Salvar modelo pessoal",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "201": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "tarefa_id": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/planning/templates/{id}/use": {
+    "post": {
+      "summary": "Criar cópia independente",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "201": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ]
+    }
+  },
+  "/agenda/status": {
+    "get": {
+      "summary": "Consultar conexão",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      }
+    }
+  },
+  "/agenda/connect": {
+    "get": {
+      "summary": "Autorizar no Google",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "302": {
+          "description": "Redirecionamento"
+        }
+      }
+    }
+  },
+  "/agenda/callback": {
+    "get": {
+      "summary": "Concluir autorização OAuth",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "302": {
+          "description": "Redirecionamento"
+        }
+      }
+    }
+  },
+  "/agenda/connection": {
+    "delete": {
+      "summary": "Desconectar",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      }
+    }
+  },
+  "/agenda/calendars": {
+    "get": {
+      "summary": "Listar calendários com escrita",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      }
+    }
+  },
+  "/agenda/blocks": {
+    "get": {
+      "summary": "Consultar reservas",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      }
+    }
+  },
+  "/agenda/blocks/{id}": {
+    "delete": {
+      "summary": "Cancelar reserva",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "put": {
+      "summary": "Criar ou reagendar com UUID estável",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "tarefa_id": {
+                  "type": "integer"
+                },
+                "fuso": {
+                  "type": "string"
+                },
+                "inicio": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "fim": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/agenda/sync": {
+    "post": {
+      "summary": "Sincronizar eventos vinculados",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      }
+    }
+  },
+  "/agenda/calendar": {
+    "put": {
+      "summary": "Selecionar calendário",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "calendar": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/agenda/blocks/{id}/resolve": {
+    "post": {
+      "summary": "Resolver conflito de horário",
+      "security": [
+        {
+          "cookieAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Operação realizada"
+        },
+        "401": {
+          "description": "Sessão expirada"
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "choice": {
+                  "type": "string",
+                  "enum": [
+                    "local",
+                    "google"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -35,8 +35,8 @@ planning.get('/week', async (req,res) => {
     const { start } = req.query;
     if (!calendarDate(start) || new Date(start).getUTCDay() !== 1) return res.status(400).json('Informe uma segunda-feira');
     const { rows } = await db.query(
-        'SELECT t.*, EXISTS(SELECT 1 FROM tarefas c WHERE c.pai_id=t.id) AS dividida, p.titulo AS principal FROM tarefas t LEFT JOIN tarefas p ON p.id=t.pai_id AND p.usuario_id=t.usuario_id ' +
-        'WHERE t.usuario_id=$1 AND (t.planejado BETWEEN $2::date AND $2::date+6 OR t.prazo BETWEEN $2::date AND $2::date+6) ORDER BY t.id',
+        'SELECT t.*, EXISTS(SELECT 1 FROM tarefas c WHERE c.pai_id=t.id AND NOT c.arquivada) AS dividida, p.titulo AS principal FROM tarefas t LEFT JOIN tarefas p ON p.id=t.pai_id AND p.usuario_id=t.usuario_id ' +
+        'WHERE t.usuario_id=$1 AND NOT t.arquivada AND NOT coalesce(p.arquivada,false) AND (t.planejado BETWEEN $2::date AND $2::date+6 OR t.prazo BETWEEN $2::date AND $2::date+6) ORDER BY t.id',
         [req.usuarioId, start]);
     res.json({ tarefas: rows });
 });
@@ -69,4 +69,19 @@ planning.post('/templates/:id/use',async(req,res)=>{
         return task;
     });
     return result ? res.status(201).json(result) : res.status(404).json('Modelo não encontrado');
+});
+
+planning.get('/review',async(req,res)=>{
+    const {today}=req.query;
+    if(!calendarDate(today)) return res.status(400).json('Dia inválido');
+    const {rows}=await db.query("SELECT t.*, p.titulo AS principal, EXISTS(SELECT 1 FROM tarefas c WHERE c.pai_id=t.id AND NOT c.arquivada) AND "+
+        "NOT EXISTS(SELECT 1 FROM tarefas c WHERE c.pai_id=t.id AND NOT c.arquivada AND c.status='PENDENTE') AS etapas_prontas "+
+        "FROM tarefas t LEFT JOIN tarefas p ON p.id=t.pai_id WHERE t.usuario_id=$1 AND t.status='PENDENTE' AND NOT t.arquivada AND NOT coalesce(p.arquivada,false) ORDER BY t.prazo NULLS LAST,t.id",
+        [req.usuarioId]);
+    res.json({
+        atrasadas:rows.filter(t=>t.prazo && t.prazo<today),
+        entrada:rows.filter(t=>!t.prazo && !t.planejado && !t.aguardando),
+        acompanhamentos:rows.filter(t=>t.aguardando && t.acompanhar && t.acompanhar<=today),
+        prontas:rows.filter(t=>t.etapas_prontas)
+    });
 });

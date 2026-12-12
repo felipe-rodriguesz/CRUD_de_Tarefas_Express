@@ -251,4 +251,104 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
             expect(result.body.data.some(t=>t.id===task.id)).toBe(visible);
         }
     });
+    it('revisão e arquivo respeitam proprietário e restauração', async () => {
+        const task=(await request(app).get('/tasks').set('Cookie',cookieBot)).body.data[0];
+        const path='/tasks/'+task.id;
+        await request(app).patch(path).set('Cookie',cookieHacker).send({arquivada:true}).expect(404);
+        await request(app).patch(path).set('Cookie',cookieBot).send({arquivada:true}).expect(200);
+        const review=await request(app).get('/planning/review?today=2030-05-11').set('Cookie',cookieBot);
+        expect(Object.values(review.body).flat().some(t=>t.id===task.id)).toBe(false);
+        const archive=await request(app).get('/tasks?view=arquivadas').set('Cookie',cookieBot);
+        expect(archive.body.data[0].id).toBe(task.id);
+        await request(app).patch(path).set('Cookie',cookieBot).send({arquivada:false}).expect(200);
+    });
+    it('integração Google simulada cobre OAuth, reserva, sincronização e cancelamento', async () => {
+        const savedFetch=global.fetch;
+        const settings={GOOGLE_CLIENT_ID:'teste',GOOGLE_CLIENT_SECRET:'teste',GOOGLE_REDIRECT_URI:'http://localhost/agenda/callback',CALENDAR_KEY:Buffer.alloc(32,1).toString('base64')};
+        const original=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));
+        Object.assign(process.env,settings);
+        const events=new Map();
+        const json=(body,status=200)=>new Response(JSON.stringify(body),{status});
+        let tokenExpired=false, paging=false;
+        global.fetch=jest.fn(async(url,options={})=>{
+            const u=new URL(url);
+            if(u.hostname==='oauth2.googleapis.com') return json({access_token:'at',refresh_token:'refresh'});
+            if(u.pathname.endsWith('/calendarList')) return json({items:[{id:'cal',summary:'Teste'}]});
+            if(u.pathname.endsWith('/events') && options.method==='POST') {
+                const event={...JSON.parse(options.body),etag:'v1'};
+                if(events.has(event.id)) return json({},409);
+                events.set(event.id,event);return json(event);
+            }
+            if(u.pathname.endsWith('/events')) {
+                if(tokenExpired && u.searchParams.has('syncToken')) {tokenExpired=false;return json({},410);}
+                if(paging && !u.searchParams.has('pageToken')) return json({items:[],nextPageToken:'page2'});
+                return json({items:[...events.values(),{id:'evento-pessoal'}],nextSyncToken:'next'});
+            }
+            const id=u.pathname.split('/').pop(),event=events.get(id);
+            if(!event) return json({},404);
+            if(options.headers?.['If-Match'] && options.headers['If-Match']!==event.etag) return json({},412);
+            if(options.method==='DELETE') { events.delete(id);return new Response(null,{status:204}); }
+            if(options.method==='PATCH') Object.assign(event,JSON.parse(options.body),{etag:'v2'});
+            return json(event);
+        });
+        const call=(method,url,body)=>request(app)[method]('/agenda/'+url).set('Cookie',cookieBot).send(body);
+        try {
+            const start=await call('get','connect').expect(302);
+            const state=new URL(start.headers.location).searchParams.get('state');
+            await call('get','callback?code=teste&state='+state).expect(302);
+            await call('get','callback?code=teste&state='+state).expect(400);
+            await call('put','calendar',{calendar:'cal'}).expect(200);
+            const t=(await request(app).get('/tasks').set('Cookie',cookieBot)).body.data[0];
+            const path='blocks/1ca11111-cdef-45ab-a123-123456789abc';
+            const data={tarefa_id:t.id,inicio:'2030-01-01T12:00:00Z',fim:'2030-01-01T13:00:00Z',fuso:'UTC'};
+            await call('put',path,data).expect(200);
+            await call('put',path,data).expect(200);
+            expect(events.size).toBe(1);
+            const remote=[...events.values()][0];
+            remote.start.dateTime='2030-01-01T12:30:00Z';remote.etag='v3';
+            paging=true;
+            await call('post','sync').expect(200);
+            expect((await call('get','blocks')).body[0].inicio).toContain('12:30');
+            tokenExpired=true;
+            await call('post','sync').expect(200);
+            remote.etag='v4';
+            await call('put',path,data).expect(200);
+            expect((await call('get','blocks')).body[0].estado).toBe('conflito');
+            await call('post',path+'/resolve',{choice:'google'}).expect(200);
+            await request(app).delete('/agenda/'+path).set('Cookie',cookieHacker).expect(404);
+            await call('delete',path).expect(200);
+            expect(events.size).toBe(0);
+            await call('put',path,data).expect(200);
+            [...events.values()][0].status='cancelled';
+            [...events.values()][0].etag='cancel';
+            await call('post','sync').expect(200);
+            expect((await call('get','blocks')).body).toHaveLength(0);
+            await call('delete','connection').expect(200);
+        } finally {
+            global.fetch=savedFetch;
+            for(const [k,v] of Object.entries(original)) {if(v===undefined) delete process.env[k];else process.env[k]=v;}
+        }
+    });
+    it('ordena antes de paginar e limpa prioridade e prazo juntos', async () => {
+        await request(app).post('/tasks').set('Cookie',cookieHacker).send({titulo:'Primeira urgente',prioridade:'alta',prazo:'2031-02-03'}).expect(201);
+        for(let i=0;i<12;i++) await request(app).post('/tasks').set('Cookie',cookieHacker).send({titulo:'Tarefa rápida '+i}).expect(201);
+        const sorted=await request(app).get('/tasks?sort=prioridade').set('Cookie',cookieHacker).expect(200);
+        expect(sorted.body.data[0].titulo).toBe('Primeira urgente');
+        const cleared=await request(app).patch('/tasks/'+sorted.body.data[0].id).set('Cookie',cookieHacker).send({prioridade:null,prazo:null}).expect(200);
+        expect(cleared.body.prioridade).toBeNull();
+        expect(cleared.body.prazo).toBeNull();
+    });
+    it('semana preserva datas e separa capacidade de usuários', async () => {
+        const pref='/planning/preferences';
+        await request(app).patch(pref).set('Cookie',cookieBot).send({capacidade:[120,null,120,null,0,0,0]}).expect(200);
+        await request(app).patch(pref).set('Cookie',cookieBot).send({fuso:'America/Sao_Paulo'}).expect(200);
+        expect((await request(app).get(pref).set('Cookie',cookieHacker)).body.capacidade).toBeNull();
+        await request(app).post('/tasks').set('Cookie',cookieBot).send({titulo:'Planejar',minutos:210,planejado:'2030-05-08',prazo:'2030-05-10'}).expect(201);
+        const {body}=await request(app).get('/planning/week?start=2030-05-06').set('Cookie',cookieBot).expect(200);
+        const work=body.tarefas.find(t=>t.titulo==='Planejar');
+        expect(work.planejado).toBe('2030-05-08');
+        expect(work.prazo).toBe('2030-05-10');
+        expect(work.minutos).toBe(210);
+        expect((await request(app).get(pref).set('Cookie',cookieBot)).body.capacidade[2]).toBe(120);
+    });
 });
