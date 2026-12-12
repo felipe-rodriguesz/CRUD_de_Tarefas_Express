@@ -8,6 +8,9 @@ export function calendarDate(value) {
 }
 
 const rules = {
+    recorrencia: v => v === null || (typeof v === 'object' && ['dia','semana','mes'].includes(v.unidade) &&
+        ['fixa','conclusao'].includes(v.modo) && Number.isInteger(v.intervalo) && v.intervalo >= 1 && v.intervalo <= 365 &&
+        Object.keys(v).every(k=>['unidade','modo','intervalo'].includes(k))),
     titulo: v => typeof v === 'string' && v.trim().length > 0,
     descricao: v => typeof v === 'string',
     prioridade: v => v === null || ['alta', 'media', 'baixa'].includes(v),

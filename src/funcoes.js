@@ -1,3 +1,4 @@
+import { completeTask } from './recurrence.js';
 import { db } from './database.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -47,6 +48,7 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
 }
 
 export async function updateTask(id, novosDados, usuarioId) {
+    if (novosDados.status === STATUS.CONCLUIDO) return completeTask(id,usuarioId);
     const res = await db.query(`SELECT * FROM tarefas WHERE id = $1 AND usuario_id = $2`, [id, usuarioId]);
     const tarefa = res.rows[0];
     if (!tarefa) return false;
