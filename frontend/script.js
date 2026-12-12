@@ -104,11 +104,12 @@ function mostrarToast(mensagem, tipo = "info", duracaoMs = 3500) {
                         transform translate-x-[120%] transition-transform duration-300 ease-out`;
     toast.innerHTML = `
         <i data-lucide="${estilo.icon}" class="w-5 h-5 shrink-0"></i>
-        <span class="flex-1">${mensagem}</span>
+        <span class="flex-1"></span>
         <button onclick="this.parentElement.remove()" class="opacity-60 hover:opacity-100 transition-opacity shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
         </button>
     `;
+    toast.querySelector("span").textContent = mensagem; // texto puro, nunca HTML
     toastContainer.appendChild(toast);
     lucide.createIcons({ nodes: [toast] });
 
@@ -221,10 +222,10 @@ function mostrarModalEditar(tituloAtual, descricaoAtual) {
 
                 <div class="flex flex-col gap-3">
                     <label class="text-sm font-bold ${textSecondary} uppercase tracking-wider">Título</label>
-                    <input type="text" id="edit-titulo" value="${tituloAtual.replace(/"/g, '&quot;')}" class="w-full px-4 py-3.5 rounded-xl border ${borderColor} ${inputBg} outline-none focus:border-figma-dark dark:focus:border-figma-accent ${inputFocusBg} font-semibold text-[16px] transition-all ${inputText}">
+                    <input type="text" id="edit-titulo" class="w-full px-4 py-3.5 rounded-xl border ${borderColor} ${inputBg} outline-none focus:border-figma-dark dark:focus:border-figma-accent ${inputFocusBg} font-semibold text-[16px] transition-all ${inputText}">
                     
                     <label class="text-sm font-bold ${textSecondary} uppercase tracking-wider mt-1">Descrição</label>
-                    <textarea id="edit-descricao" rows="3" class="w-full px-4 py-3.5 rounded-xl border ${borderColor} ${inputBg} outline-none focus:border-figma-dark dark:focus:border-figma-accent ${inputFocusBg} resize-none text-[15px] transition-all ${inputText}">${descricaoAtual}</textarea>
+                    <textarea id="edit-descricao" rows="3" class="w-full px-4 py-3.5 rounded-xl border ${borderColor} ${inputBg} outline-none focus:border-figma-dark dark:focus:border-figma-accent ${inputFocusBg} resize-none text-[15px] transition-all ${inputText}"></textarea>
                 </div>
 
                 <div class="flex gap-3 mt-2">
@@ -237,6 +238,10 @@ function mostrarModalEditar(tituloAtual, descricaoAtual) {
                 </div>
             </div>
         `;
+
+        // Preenche pelo .value: o texto do usuário nunca é interpretado como HTML
+        overlay.querySelector("#edit-titulo").value = tituloAtual;
+        overlay.querySelector("#edit-descricao").value = descricaoAtual;
 
         document.body.appendChild(overlay);
         lucide.createIcons({ nodes: [overlay] });
@@ -493,10 +498,10 @@ async function carregarTarefas(textoBusca = "") {
             // 4. Se o usuário não tiver tarefas (ou a busca não encontrar nada)...
             if (tarefasArray.length === 0) {
                 listaTarefasHTML.innerHTML = `
-                    <li class="col-span-full flex flex-col items-center justify-center py-16 text-gray-400 dark:text-dm-muted">
+                    <li class="col-span-full flex flex-col items-center justify-center text-center px-6 py-16 bg-white dark:bg-dm-surface rounded-figma-card border border-figma-border dark:border-dm-border shadow-sm text-figma-dark dark:text-dm-text">
                         <i data-lucide="inbox" class="w-16 h-16 mb-4 opacity-40"></i>
                         <p class="text-lg font-semibold">Nenhuma tarefa encontrada</p>
-                        <p class="text-sm mt-1">Crie uma nova tarefa para começar!</p>
+                        <p class="text-sm mt-1 text-gray-600 dark:text-dm-muted">Crie uma nova tarefa para começar!</p>
                     </li>
                 `;
                 lucide.createIcons();
@@ -525,8 +530,6 @@ async function carregarTarefas(textoBusca = "") {
                 // Sanitizamos os dados para prevenir XSS
                 const tituloSeguro = escapeHTML(tarefa.titulo);
                 const descricaoSegura = escapeHTML(tarefa.descricao);
-                const tituloEscapado = tarefa.titulo.replace(/'/g, "\\'").replace(/"/g, "&quot;");
-                const descricaoEscapada = tarefa.descricao.replace(/'/g, "\\'").replace(/"/g, "&quot;");
 
                 // Botão de ação (Pendente/Concluída) muda de cor no dark mode
                 const btnActionClass = escuro && !isConcluido
@@ -539,14 +542,14 @@ async function carregarTarefas(textoBusca = "") {
                         <p class="text-[16px] ${textColor} font-medium mb-8 opacity-80 ${isConcluido ? 'line-through' : ''}">${descricaoSegura}</p>
                         
                         <div class="flex items-center gap-3">
-                            <button onclick="toggleTarefa(${tarefa.id}, '${tarefa.status}')" class="${btnActionClass} px-5 py-2.5 rounded-full font-medium text-[14px] flex items-center gap-2 hover:bg-opacity-90 transition-colors shadow-sm">
+                            <button data-acao="alternar" class="${btnActionClass} px-5 py-2.5 rounded-full font-medium text-[14px] flex items-center gap-2 hover:bg-opacity-90 transition-colors shadow-sm">
                                 <i data-lucide="${isConcluido ? 'check-circle' : 'circle'}" class="w-4 h-4"></i>
                                 ${isConcluido ? 'Concluída' : 'Pendente'}
                             </button>
-                            <button onclick="editarTarefa(${tarefa.id}, '${tituloEscapado}', '${descricaoEscapada}')" class="p-2.5 bg-black/5 text-figma-dark rounded-full hover:bg-black/10 transition-colors shadow-sm" title="Editar">
+                            <button data-acao="editar" class="p-2.5 bg-black/5 text-figma-dark rounded-full hover:bg-black/10 transition-colors shadow-sm" title="Editar">
                                 <i data-lucide="pencil" class="w-4 h-4"></i>
                             </button>
-                            <button onclick="excluirTarefa(${tarefa.id})" class="p-2.5 bg-figma-red text-white rounded-full hover:bg-red-500 transition-colors shadow-sm" title="Excluir">
+                            <button data-acao="excluir" class="p-2.5 bg-figma-red text-white rounded-full hover:bg-red-500 transition-colors shadow-sm" title="Excluir">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                             </button>
                         </div>
@@ -556,6 +559,11 @@ async function carregarTarefas(textoBusca = "") {
                     <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-white/20 rounded-full blur-2xl z-0 pointer-events-none"></div>
                     <div class="absolute -right-4 -top-10 w-24 h-24 bg-white/30 rounded-full blur-xl z-0 pointer-events-none"></div>
                 `;
+
+                // Os dados da tarefa vão para as funções por aqui, nunca por um onclick escrito no HTML
+                li.querySelector('[data-acao="alternar"]').addEventListener("click", () => toggleTarefa(tarefa.id, tarefa.status));
+                li.querySelector('[data-acao="editar"]').addEventListener("click", () => editarTarefa(tarefa.id, tarefa.titulo, tarefa.descricao));
+                li.querySelector('[data-acao="excluir"]').addEventListener("click", () => excluirTarefa(tarefa.id));
 
                 listaTarefasHTML.appendChild(li);
             });
@@ -571,10 +579,10 @@ async function carregarTarefas(textoBusca = "") {
     } catch (erro) {
         // Mostra mensagem de erro dentro da lista caso o servidor não responda
         listaTarefasHTML.innerHTML = `
-            <li class="col-span-full flex flex-col items-center justify-center py-16 text-figma-red">
-                <i data-lucide="wifi-off" class="w-16 h-16 mb-4 opacity-60"></i>
+            <li class="col-span-full flex flex-col items-center justify-center text-center px-6 py-16 bg-white dark:bg-dm-surface rounded-figma-card border border-figma-border dark:border-dm-border shadow-sm text-figma-dark dark:text-dm-text">
+                <i data-lucide="wifi-off" class="w-16 h-16 mb-4 text-figma-red"></i>
                 <p class="text-lg font-semibold">Falha ao carregar</p>
-                <p class="text-sm mt-1 text-gray-500 dark:text-dm-muted">O servidor está rodando?</p>
+                <p class="text-sm mt-1 text-gray-600 dark:text-dm-muted">O servidor está rodando?</p>
             </li>
         `;
         lucide.createIcons();
@@ -625,8 +633,8 @@ formTarefa.addEventListener("submit", async function (evento) {
 // 6. INTEGRAÇÃO COM A API: DELETAR E CONCLUIR
 // ==========================================
 
-// Função global para excluir a tarefa
-window.excluirTarefa = async function(id) {
+// Função para excluir a tarefa
+async function excluirTarefa(id) {
     const confirmar = await mostrarConfirmacao(
         "Excluir tarefa",
         "Tem certeza que deseja excluir esta tarefa? Essa ação não pode ser desfeita.",
@@ -649,10 +657,10 @@ window.excluirTarefa = async function(id) {
     } catch (erro) {
         console.error("Erro ao excluir:", erro);
     }
-};
+}
 
-// Função global para ALTERNAR o status da tarefa (concluir ou desmarcar)
-window.toggleTarefa = async function(id, statusAtual) {
+// Função para ALTERNAR o status da tarefa (concluir ou desmarcar)
+async function toggleTarefa(id, statusAtual) {
     try {
         let resposta;
 
@@ -678,7 +686,7 @@ window.toggleTarefa = async function(id, statusAtual) {
     } catch (erro) {
         console.error("Erro ao alternar status:", erro);
     }
-};
+}
 
 // ==========================================
 // 7. PESQUISA DE TAREFAS
@@ -703,8 +711,8 @@ inputPesquisa.addEventListener("keypress", function(evento) {
 // 8. INTEGRAÇÃO COM A API: EDITAR TAREFA
 // ==========================================
 
-// Função global para editar a tarefa usando modal customizado
-window.editarTarefa = async function(id, tituloAtual, descricaoAtual) {
+// Função para editar a tarefa usando modal customizado
+async function editarTarefa(id, tituloAtual, descricaoAtual) {
     // Abre o modal de edição estilizado
     const resultado = await mostrarModalEditar(tituloAtual, descricaoAtual);
     if (!resultado) return; // Se o usuário cancelou, não fazemos nada
@@ -729,7 +737,7 @@ window.editarTarefa = async function(id, tituloAtual, descricaoAtual) {
         console.error("Erro ao editar:", erro);
         mostrarToast("Falha na comunicação com o servidor.", "erro");
     }
-};
+}
 
 // Inicializa os ícones do Lucide que já estão estáticos no HTML
 lucide.createIcons();
