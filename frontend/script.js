@@ -574,7 +574,7 @@ async function carregarTarefas(textoBusca = buscaAtual) {
                 // Os dados da tarefa vão para as funções por aqui, nunca por um onclick escrito no HTML
                 li.querySelector('[data-acao="alternar"]').addEventListener("click", () => toggleTarefa(tarefa.id, tarefa.status));
                 li.querySelector('[data-acao="editar"]').addEventListener("click", () => editPlanning(tarefa).catch(error => mostrarToast(error.message, "erro")));
-                li.querySelector('[data-acao="excluir"]').addEventListener("click", () => excluirTarefa(tarefa.id));
+                li.querySelector('[data-acao="excluir"]').addEventListener("click", () => excluirTarefa(tarefa.id, tarefa.etapas?.length));
 
                 taskExtras(li, tarefa);
                 listaTarefasHTML.appendChild(li);
@@ -644,10 +644,10 @@ formTarefa.addEventListener("submit", async function (evento) {
 // ==========================================
 
 // Função para excluir a tarefa
-async function excluirTarefa(id) {
+async function excluirTarefa(id, quantidade = 0) {
     const confirmar = await mostrarConfirmacao(
         "Excluir tarefa",
-        "Tem certeza que deseja excluir esta tarefa? Essa ação não pode ser desfeita.",
+        quantidade ? "Excluir a tarefa e suas " + quantidade + " etapas?" : "Excluir esta tarefa?",
         "Excluir"
     );
     if (!confirmar) return;

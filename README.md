@@ -118,3 +118,5 @@ Os testes existentes são testes de integração com Jest e Supertest e precisam
 Consulte `/api-docs` para a documentação interativa. A especificação Swagger atual pode não descrever perfeitamente o esquema de autenticação por cookie em todas as rotas.
 
 Crie tarefas só com o título. Em Editar, escolha prioridade e prazo. A lista oferece três ordenações. Use PATCH /tasks/:id para editar campos individualmente.
+
+Em Etapas, adicione, reordene e conclua partes de uma tarefa. A busca encontra também títulos e descrições das etapas.

@@ -18,9 +18,10 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     const values = [usuarioId];
     const filters = ['t.usuario_id = $1'];
     function bind(value) { values.push(value); return '$' + values.length; }
+    filters.push('t.pai_id IS NULL');
     if (pesquisa) {
         const term = bind('%' + pesquisa + '%');
-        filters.push('(t.titulo ILIKE ' + term + ' OR t.descricao ILIKE ' + term + ')');
+        filters.push('(t.titulo ILIKE ' + term + ' OR t.descricao ILIKE ' + term + ' OR EXISTS (SELECT 1 FROM tarefas c WHERE c.pai_id=t.id AND c.usuario_id=t.usuario_id AND (c.titulo ILIKE ' + term + ' OR c.descricao ILIKE ' + term + ')))');
     }
     const priority = "CASE t.prioridade WHEN 'alta' THEN 1 WHEN 'media' THEN 2 WHEN 'baixa' THEN 3 ELSE 4 END";
     const orders = {
@@ -32,6 +33,9 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     const count = await db.query('SELECT count(*)' + from, values);
     const rows = await db.query('SELECT t.*' + from + ' ORDER BY ' + orders[options.sort || 'recentes']
         + ' LIMIT ' + bind(limit) + ' OFFSET ' + bind((page - 1) * limit), values);
+    const children = await db.query('SELECT * FROM tarefas WHERE usuario_id=$1 AND pai_id=ANY($2::int[]) ORDER BY posicao,id',
+        [usuarioId, rows.rows.map(t => t.id)]);
+    for (const row of rows.rows) row.etapas = children.rows.filter(c => c.pai_id === row.id);
     return { data: rows.rows, page, limit, total: Number(count.rows[0].count) };
 }
 
