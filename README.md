@@ -92,7 +92,7 @@ Requisitos: Node.js e npm, além de um banco PostgreSQL.
 
 4. Abra [http://localhost:3000](http://localhost:3000). A documentação da API fica em [http://localhost:3000/api-docs](http://localhost:3000/api-docs).
 
-O servidor usa a porta 3000 por padrão; defina `PORT` para escolher outra porta. O arquivo `.env` não deve ser versionado.
+O servidor usa a porta 3000 por padrão; para escolher outra, defina `PORT` e também `FRONTEND_URL` com o novo endereço (por exemplo, `http://localhost:4000`), senão o CORS bloqueia o login. O arquivo `.env` não deve ser versionado.
 
 ## Testes
 
