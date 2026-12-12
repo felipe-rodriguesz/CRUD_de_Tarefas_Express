@@ -48,7 +48,7 @@ function editor(title, fields, initial = {}) {
             input.name = field.key;
             input.required = !!field.required;
             if (field.min !== undefined) input.min = field.min;
-            input.value = initial[field.key] ?? '';
+            input.value = initial[field.key] ?? (field.options?.[0]?.[0] || '');
             label.append(input);
             form.append(label);
         }
@@ -82,6 +82,14 @@ async function editPlanning(task) {
 function taskExtras(container, task) {
     const labels = [task.minutos && task.minutos + " min", task.principal, task.planejado && "Planejada para " + task.planejado, task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
     container.append(element('p', labels.filter(Boolean).join(' · ')));
+    const more = element('details');
+    more.className='task-menu';
+    more.append(element('summary','Ações da tarefa'));
+    container.append(more);
+    const card=container;
+    container=more;
+    container.append(action(task.arquivada?'Restaurar':'Arquivar',()=>archiveTask(task)));
+    if(task.arquivada) return;
     waitingActions(container,task);
     container.append(action(task.recorrencia ? "Editar repetição" : "Repetir",()=>repeatTask(task)));
     container.append(action("Reservar horário", () => reserve(task)));
@@ -89,7 +97,7 @@ function taskExtras(container, task) {
         const values=await editor('Salvar modelo · nomes iguais atualizam o modelo',[{key:'nome',label:'Nome',required:true}],{nome:task.titulo});
         if(values) { await api('/planning/templates','POST',{...values,tarefa_id:task.id}); mostrarToast('Modelo salvo','sucesso'); }
     }));
-    if (activeView === "todas") steps(container, task);
+    if (activeView === "todas") steps(card, task);
 }
 
 async function addStep(task) {
@@ -112,7 +120,7 @@ function steps(container, task) {
     for (const [i, child] of children.entries()) {
         const row = element('div');
         row.className = 'planner-actions';
-        row.append(element('strong', child.titulo), action(child.status === 'PENDENTE' ? 'Concluir' : 'Reabrir', async () => {
+        row.append(element('strong', child.titulo), element('span',[child.prioridade,child.prazo].filter(Boolean).join(' · ')), action(child.status === 'PENDENTE' ? 'Concluir' : 'Reabrir', async () => {
             const finishing = child.status === 'PENDENTE' && task.status === 'PENDENTE' &&
                 children.every(c => c.id === child.id || c.status !== 'PENDENTE');
             if (child.status === 'PENDENTE') await api('/tasks/' + child.id + '/complete', 'PATCH');
@@ -135,7 +143,7 @@ function steps(container, task) {
 }
 
 let activeView = 'todas';
-const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas', semana: 'Semana', tempo: 'Tempo disponível', aguardando: 'Aguardando' };
+const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas', semana: 'Semana', tempo: 'Tempo disponível', aguardando: 'Aguardando', revisao:'Revisão semanal', arquivadas:'Arquivadas' };
 let timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 function todayISO() {
     const parts = new Intl.DateTimeFormat('en', { timeZone, year:'numeric', month:'2-digit', day:'2-digit' })
@@ -191,7 +199,10 @@ async function showWeek(version) {
         await api('/planning/preferences','PATCH',{capacidade:fields.map(f=>result[f.key] === '' ? null : Number(result[f.key]))});
         await carregarTarefas();
     }));
-    const blocks = await calendarTools(tools);
+    const agendaControls = element("div");
+    agendaControls.className = "planner-actions";
+    tools.append(agendaControls);
+    const blocks = await calendarTools(agendaControls);
     if (version !== ultimaConsulta) return;
     const list = byId('lista-tarefas');
     list.replaceChildren();
@@ -257,4 +268,44 @@ function waitingActions(container,task) {
         ],task);
         if(values) {await api('/tasks/'+task.id,'PATCH',{...values,acompanhar:values.acompanhar || null}); await carregarTarefas();}
     }));
+}
+
+async function archiveTask(task) {
+    await api('/tasks/'+task.id,'PATCH',{arquivada:!task.arquivada});
+    await carregarTarefas();
+}
+
+async function showReview(version) {
+    const review=await api('/planning/review?today='+todayISO());
+    if(version!==ultimaConsulta) return;
+    const list=byId('lista-tarefas');
+    list.replaceChildren();
+    const labels={atrasadas:'Atrasadas',entrada:'Entrada',acompanhamentos:'Acompanhamentos vencidos',prontas:'Etapas concluídas'};
+    for(const [key,tasks] of Object.entries(review)) {
+        const group=element('li');
+        group.className='week-day';
+        group.append(element('h3',labels[key]+' · '+tasks.length));
+        for(const task of tasks) {
+            const row=element('div');
+            row.className='planner-actions';
+            row.append(element('strong',[task.principal,task.titulo].filter(Boolean).join(' / ')),
+                action('Agendar',()=>editPlanning(task)),action('Concluir',()=>toggleTarefa(task.id,task.status)),
+                action('Arquivar',()=>archiveTask(task)));
+            if(!task.pai_id) row.append(action('Dividir',()=>addStep(task)));
+            if(task.aguardando) waitingActions(row,task);
+            group.append(row);
+        }
+        list.append(group);
+    }
+}
+
+async function initializePreferences() {
+    const prefs=await api('/planning/preferences');
+    timeZone=prefs.fuso || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if(!prefs.fuso) await api('/planning/preferences','PATCH',{fuso:timeZone});
+    if(location.hash==='#semana') {
+        activeView='semana'; byId('view-title').textContent='Semana'; viewNav();
+        history.replaceState(null,'',location.pathname);
+        await carregarTarefas();
+    } else if(activeView==='hoje') await carregarTarefas();
 }

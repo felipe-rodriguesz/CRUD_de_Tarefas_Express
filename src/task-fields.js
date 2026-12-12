@@ -8,6 +8,7 @@ export function calendarDate(value) {
 }
 
 const rules = {
+    arquivada: v => typeof v === 'boolean',
     aguardando: v => v === null || (typeof v === 'string' && v.trim().length > 0),
     acompanhar: v => v === null || calendarDate(v),
     recorrencia: v => v === null || (typeof v === 'object' && ['dia','semana','mes'].includes(v.unidade) &&

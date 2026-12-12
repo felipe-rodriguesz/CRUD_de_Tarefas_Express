@@ -110,7 +110,16 @@ async function sendBlock(conn,user,id) {
             method:removing?'DELETE':creating?'POST':'PATCH',
             headers:b.etag?{'If-Match':b.etag}:{},body:removing?undefined:JSON.stringify(payload)
         });
-        if(creating && response.status===409) response=await conn.request(path+'/'+remoteId);
+        if(creating && response.status===409) {
+            response=await conn.request(path+'/'+remoteId);
+            if(response.ok) {
+                const saved=await response.clone().json();
+                if(Date.parse(saved.start?.dateTime)!==b.inicio.getTime() || Date.parse(saved.end?.dateTime)!==b.fim.getTime()) {
+                    await client.query("UPDATE agenda_blocos SET estado='conflito',remoto=$2 WHERE id=$1",[id,saved]);
+                    return {estado:'conflito'};
+                }
+            }
+        }
         if(removing && (response.ok || [404,410].includes(response.status))) {
             await client.query('DELETE FROM agenda_blocos WHERE id=$1',[id]); return null;
         }
@@ -120,6 +129,9 @@ async function sendBlock(conn,user,id) {
             const event=await remote.json();
             await client.query("UPDATE agenda_blocos SET estado='conflito',remoto=$2 WHERE id=$1",[id,event]);
             return {estado:'conflito'};
+        }
+        if(!creating && [404,410].includes(response.status)) {
+            await client.query('DELETE FROM agenda_blocos WHERE id=$1',[id]); return null;
         }
         if(!response.ok) fail(502,'Reserva pendente. Tente sincronizar novamente.');
         const event=await response.json();
@@ -138,7 +150,7 @@ agenda.put('/blocks/:id',async(req,res)=>{
         "WHERE agenda_blocos.usuario_id=$2 AND agenda_blocos.tarefa_id=$3 AND agenda_blocos.estado <> 'conflito' RETURNING id",
         [id,user,req.body.tarefa_id,conn.calendar,...times]);
     if(!result.rowCount) fail(409,'Reserva indisponível');
-    res.json(await sendBlock(conn,user,id));
+    res.json(await sendBlock(conn,user,id) || {estado:'cancelado'});
 });
 agenda.delete('/blocks/:id',async(req,res)=>{
     const result=await db.query("UPDATE agenda_blocos SET estado='cancelar' WHERE id=$1 AND usuario_id=$2 RETURNING id",[req.params.id,req.usuarioId]);
@@ -187,7 +199,7 @@ async function pullCalendar(conn,user,calendar) {
                 const b=byEvent.get(event.id);
                 if(!b) continue;
                 seen.add(event.id);
-                if(b.etag===event.etag || b.estado==='criar') continue;
+                if((event.status !== 'cancelled' && b.etag===event.etag) || b.estado==='criar') continue;
                 if(b.estado==='ok' || event.status==='cancelled') await applyRemote(client,b,event);
                 else await client.query("UPDATE agenda_blocos SET estado='conflito',remoto=$2 WHERE id=$1",[b.id,event]);
             }

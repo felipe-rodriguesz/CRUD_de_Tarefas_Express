@@ -191,106 +191,6 @@ function mostrarConfirmacao(titulo, mensagem, textoBotao = "Confirmar") {
     });
 }
 
-/**
- * Exibe um modal de edição com campos de título e descrição (substitui prompt()).
- */
-function mostrarModalEditar(tituloAtual, descricaoAtual) {
-    return new Promise((resolve) => {
-        const escuro = isDarkMode();
-        const cardBg = escuro ? "bg-[#2B2533]" : "bg-white";
-        const textPrimary = escuro ? "text-[#E8E4ED]" : "text-figma-dark";
-        const textSecondary = escuro ? "text-[#9B95A5]" : "text-gray-500";
-        const inputBg = escuro ? "bg-[#1A1625]" : "bg-figma-bg";
-        const inputFocusBg = escuro ? "focus:bg-[#2B2533]" : "focus:bg-white";
-        const borderColor = escuro ? "border-[#3A3545]" : "border-figma-border";
-        const inputText = escuro ? "text-[#E8E4ED]" : "";
-        const btnBg = escuro ? "bg-figma-accent text-figma-dark" : "bg-figma-dark text-white";
-        const iconAccent = escuro ? "text-figma-accent" : "text-figma-dark";
-        const iconBg = escuro ? "bg-figma-accent/20" : "bg-figma-accent/30";
-
-        const overlay = document.createElement("div");
-        overlay.className = "fixed inset-0 bg-black/60 backdrop-blur-sm z-[9998] flex items-center justify-center p-6 opacity-0 transition-opacity duration-200";
-
-        overlay.innerHTML = `
-            <div class="${cardBg} rounded-[24px] shadow-2xl w-full max-w-md p-8 flex flex-col gap-5 transform scale-95 transition-transform duration-200 modal-card">
-                <div class="flex items-center gap-3 mb-1">
-                    <div class="w-12 h-12 rounded-full ${iconBg} flex items-center justify-center shrink-0">
-                        <i data-lucide="pencil" class="w-6 h-6 ${iconAccent}"></i>
-                    </div>
-                    <h3 class="text-xl font-bold ${textPrimary}">Editar Tarefa</h3>
-                </div>
-
-                <div class="flex flex-col gap-3">
-                    <label class="text-sm font-bold ${textSecondary} uppercase tracking-wider">Título</label>
-                    <input type="text" id="edit-titulo" class="w-full px-4 py-3.5 rounded-xl border ${borderColor} ${inputBg} outline-none focus:border-figma-dark dark:focus:border-figma-accent ${inputFocusBg} font-semibold text-[16px] transition-all ${inputText}">
-                    
-                    <label class="text-sm font-bold ${textSecondary} uppercase tracking-wider mt-1">Descrição</label>
-                    <textarea id="edit-descricao" rows="3" class="w-full px-4 py-3.5 rounded-xl border ${borderColor} ${inputBg} outline-none focus:border-figma-dark dark:focus:border-figma-accent ${inputFocusBg} resize-none text-[15px] transition-all ${inputText}"></textarea>
-                </div>
-
-                <div class="flex gap-3 mt-2">
-                    <button id="edit-cancelar" class="flex-1 py-3.5 rounded-xl border-2 ${borderColor} ${textPrimary} font-bold hover:bg-gray-50 dark:hover:bg-white/5 transition-all text-[15px]">
-                        Cancelar
-                    </button>
-                    <button id="edit-salvar" class="flex-1 py-3.5 rounded-xl ${btnBg} font-bold hover:bg-opacity-90 transition-all text-[15px] flex items-center justify-center gap-2">
-                        <i data-lucide="check" class="w-5 h-5"></i> Salvar
-                    </button>
-                </div>
-            </div>
-        `;
-
-        // Preenche pelo .value: o texto do usuário nunca é interpretado como HTML
-        overlay.querySelector("#edit-titulo").value = tituloAtual;
-        overlay.querySelector("#edit-descricao").value = descricaoAtual;
-
-        document.body.appendChild(overlay);
-        lucide.createIcons({ nodes: [overlay] });
-
-        // Anima a entrada
-        requestAnimationFrame(() => {
-            overlay.classList.remove("opacity-0");
-            overlay.classList.add("opacity-100");
-            const card = overlay.querySelector(".modal-card");
-            if (card) { card.classList.remove("scale-95"); card.classList.add("scale-100"); }
-            overlay.querySelector("#edit-titulo").focus();
-            overlay.querySelector("#edit-titulo").select();
-        });
-
-        function fechar(resultado) {
-            overlay.classList.remove("opacity-100");
-            overlay.classList.add("opacity-0");
-            setTimeout(() => { overlay.remove(); resolve(resultado); }, 200);
-        }
-
-        overlay.querySelector("#edit-cancelar").addEventListener("click", () => fechar(null));
-        overlay.querySelector("#edit-salvar").addEventListener("click", () => {
-            const novoTitulo = overlay.querySelector("#edit-titulo").value.trim();
-            const novaDescricao = overlay.querySelector("#edit-descricao").value.trim();
-            if (!novoTitulo) {
-                overlay.querySelector("#edit-titulo").classList.add("border-figma-red");
-                return;
-            }
-            fechar({ titulo: novoTitulo, descricao: novaDescricao });
-        });
-        overlay.addEventListener("click", (e) => { if (e.target === overlay) fechar(null); });
-        overlay.querySelector("#edit-descricao").addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                overlay.querySelector("#edit-salvar").click();
-            }
-        });
-    });
-}
-
-
-// ==========================================
-// 1.5 SANITIZAÇÃO ANTI-XSS
-// ==========================================
-
-/**
- * Escapa caracteres HTML perigosos para prevenir XSS.
- * Converte <, >, &, ", ' em entidades HTML seguras.
- */
 function escapeHTML(str) {
     if (!str) return '';
     const div = document.createElement('div');
@@ -344,8 +244,9 @@ function mostrarSkeleton() {
 
 // Essa função será chamada sempre que precisarmos mostrar ou esconder as tarefas
 function alternarTelas(usuarioLogado) {
-    if (!usuarioLogado) { activeView = "todas"; expanded.clear(); byId("view-title").textContent = "Todas"; viewNav(); ultimaConsulta++; paginas = 1; buscaAtual = ""; inputPesquisa.value = ""; listaTarefasHTML.replaceChildren(); }
+    if (!usuarioLogado) { activeView = "todas"; expanded.clear(); pendingReservations.clear(); weekOffset = 0; byId("view-title").textContent = "Todas"; viewNav(); ultimaConsulta++; paginas = 1; buscaAtual = ""; inputPesquisa.value = ""; listaTarefasHTML.replaceChildren(); }
     if (usuarioLogado) {
+        initializePreferences().catch(error => mostrarToast(error.message,'erro'));
         authSection.classList.add("hidden");
         tasksSection.classList.remove("hidden");
     } else {
@@ -479,14 +380,18 @@ async function carregarTarefas(textoBusca = buscaAtual) {
     buscaAtual = textoBusca;
     const consulta = ++ultimaConsulta;
     mais.disabled = true;
+    if (!listaTarefasHTML.childElementCount) mostrarSkeleton();
     byId('view-tools').replaceChildren();
+    const special = ['semana','revisao'].includes(activeView);
+    ordem.parentElement.hidden = special || activeView === 'tempo';
+    inputPesquisa.closest('.search-row').hidden = special;
     if (activeView === 'tempo') byId('view-tools').append(action('Tenho ' + availableMinutes + ' minutos', async () => {
         const values = await editor('Tempo disponível', [{key:'minutes',label:'Minutos',type:'number',min:1,required:true}], {minutes:availableMinutes});
         if (values) { availableMinutes = Number(values.minutes); paginas = 1; await carregarTarefas(); }
     }));
-    if (activeView === 'semana') {
+    if (['semana','revisao'].includes(activeView)) {
         mais.hidden = true;
-        try { await showWeek(consulta); } catch (error) { if (consulta === ultimaConsulta) mostrarToast(error.message, 'erro'); }
+        try { await (activeView === "semana" ? showWeek(consulta) : showReview(consulta)); } catch (error) { if (consulta === ultimaConsulta) mostrarToast(error.message, 'erro'); }
         return;
     }
     // Atualiza o nome do usuário na tela
@@ -498,6 +403,7 @@ async function carregarTarefas(textoBusca = buscaAtual) {
     try {
         const tarefasArray = [];
         let total = 0;
+        const scrollYBefore = window.scrollY;
         for (let page = 1; page <= paginas; page++) {
             const params = new URLSearchParams({ search: textoBusca, page, minutes: availableMinutes, view: activeView, today: todayISO(), sort: ordem.value, limit: 10 });
             const resposta = await fetch('/tasks?' + params);
@@ -560,7 +466,7 @@ async function carregarTarefas(textoBusca = buscaAtual) {
                 li.innerHTML = `
                     <div class="relative z-10">
                         <h4 class="text-[22px] font-bold ${textColor} leading-tight mb-2 ${isConcluido ? 'line-through' : ''}">${tituloSeguro}</h4>
-                        <p class="text-[16px] ${textColor} font-medium mb-8 opacity-80 ${isConcluido ? 'line-through' : ''}">${descricaoSegura}</p>
+                        <details class="mb-3" ${descricaoSegura ? '' : 'hidden'}><summary>Descrição</summary><p>${descricaoSegura}</p></details>
                         
                         <div class="flex items-center gap-3">
                             <button data-acao="alternar" class="${btnActionClass} px-5 py-2.5 rounded-full font-medium text-[14px] flex items-center gap-2 hover:bg-opacity-90 transition-colors shadow-sm">
@@ -582,19 +488,21 @@ async function carregarTarefas(textoBusca = buscaAtual) {
                 `;
 
                 // Os dados da tarefa vão para as funções por aqui, nunca por um onclick escrito no HTML
-                li.querySelector('[data-acao="alternar"]').addEventListener("click", () => toggleTarefa(tarefa.id, tarefa.status));
+                li.querySelector('[data-acao="alternar"]').addEventListener("click", () => toggleTarefa(tarefa.id, tarefa.status, tarefa));
                 li.querySelector('[data-acao="editar"]').addEventListener("click", () => editPlanning(tarefa).catch(error => mostrarToast(error.message, "erro")));
-                li.querySelector('[data-acao="excluir"]').addEventListener("click", () => excluirTarefa(tarefa.id, tarefa.etapas?.length));
+                li.querySelector('[data-acao="excluir"]').addEventListener("click", () => excluirTarefa(tarefa.id, tarefa.total_etapas));
 
                 taskExtras(li, tarefa);
                 listaTarefasHTML.appendChild(li);
             });
 
+            window.scrollTo(0,scrollYBefore);
             // Renderiza os ícones Lucide nos elementos recém-criados
             lucide.createIcons();
 
         }
     } catch (erro) {
+        if (consulta !== ultimaConsulta) return;
         // Mostra mensagem de erro dentro da lista caso o servidor não responda
         listaTarefasHTML.innerHTML = `
             <li class="col-span-full flex flex-col items-center justify-center text-center px-6 py-16 bg-white dark:bg-dm-surface rounded-figma-card border border-figma-border dark:border-dm-border shadow-sm text-figma-dark dark:text-dm-text">
@@ -680,7 +588,7 @@ async function excluirTarefa(id, quantidade = 0) {
 }
 
 // Função para ALTERNAR o status da tarefa (concluir ou desmarcar)
-async function toggleTarefa(id, statusAtual) {
+async function toggleTarefa(id, statusAtual, tarefa) {
     try {
         let resposta;
 
@@ -701,8 +609,12 @@ async function toggleTarefa(id, statusAtual) {
         }
 
         if (resposta.ok) {
-            carregarTarefas();
-        }
+            if (statusAtual === 'PENDENTE' && tarefa?.pai_id && tarefa.etapas_pendentes === 1 &&
+                tarefa.status_principal === 'PENDENTE' && await mostrarConfirmacao('Etapas concluídas','Concluir a tarefa principal?','Concluir')) {
+                await api('/tasks/'+tarefa.pai_id+'/complete','PATCH');
+            }
+            await carregarTarefas();
+        } else mostrarToast('Falha ao alterar o estado da tarefa','erro');
     } catch (erro) {
         console.error("Erro ao alternar status:", erro);
     }
@@ -732,33 +644,6 @@ inputPesquisa.addEventListener("keypress", function(evento) {
 // ==========================================
 
 // Função para editar a tarefa usando modal customizado
-async function editarTarefa(id, tituloAtual, descricaoAtual) {
-    // Abre o modal de edição estilizado
-    const resultado = await mostrarModalEditar(tituloAtual, descricaoAtual);
-    if (!resultado) return; // Se o usuário cancelou, não fazemos nada
-
-    try {
-        const resposta = await fetch(`/tasks/${id}`, {
-            method: "PUT", // PUT = Atualizar o recurso completo
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ titulo: resultado.titulo, descricao: resultado.descricao })
-        });
-
-        if (resposta.ok) {
-            mostrarToast("Tarefa editada com sucesso!", "sucesso");
-            // Sucesso! Recarregamos a lista para mostrar os dados atualizados
-            carregarTarefas();
-        } else {
-            mostrarToast("Erro ao editar a tarefa.", "erro");
-        }
-    } catch (erro) {
-        console.error("Erro ao editar:", erro);
-        mostrarToast("Falha na comunicação com o servidor.", "erro");
-    }
-}
-
 // Inicializa os ícones do Lucide que já estão estáticos no HTML
 lucide.createIcons();
 

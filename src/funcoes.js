@@ -20,6 +20,8 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     const filters = ['t.usuario_id = $1'];
     function bind(value) { values.push(value); return '$' + values.length; }
     const view = options.view || 'todas';
+    if (view === 'arquivadas') filters.push('t.arquivada');
+    else filters.push('NOT t.arquivada AND NOT EXISTS(SELECT 1 FROM tarefas a WHERE a.id=t.pai_id AND a.arquivada)');
     if (view === 'todas') filters.push('t.pai_id IS NULL');
     if (view === 'aguardando') filters.push("t.aguardando IS NOT NULL AND t.status='PENDENTE'");
     if (view === 'tempo') filters.push("t.status='PENDENTE' AND t.aguardando IS NULL AND t.minutos <= " + bind(options.minutes));
@@ -30,7 +32,7 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     }
     if (pesquisa) {
         const term = bind('%' + pesquisa + '%');
-        filters.push('(t.titulo ILIKE ' + term + ' OR t.descricao ILIKE ' + term + ' OR EXISTS (SELECT 1 FROM tarefas c WHERE c.pai_id=t.id AND c.usuario_id=t.usuario_id AND (c.titulo ILIKE ' + term + ' OR c.descricao ILIKE ' + term + ')))');
+        filters.push('(t.titulo ILIKE ' + term + ' OR t.descricao ILIKE ' + term + ' OR EXISTS (SELECT 1 FROM tarefas c WHERE NOT c.arquivada AND c.pai_id=t.id AND c.usuario_id=t.usuario_id AND (c.titulo ILIKE ' + term + ' OR c.descricao ILIKE ' + term + ')))');
     }
     const priority = "CASE t.prioridade WHEN 'alta' THEN 1 WHEN 'media' THEN 2 WHEN 'baixa' THEN 3 ELSE 4 END";
     const orders = {
@@ -40,11 +42,16 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId, 
     };
     const from = ' FROM tarefas t WHERE ' + filters.join(' AND ');
     const count = await db.query('SELECT count(*)' + from, values);
-    const rows = await db.query('SELECT t.*, (SELECT p.titulo FROM tarefas p WHERE p.id=t.pai_id AND p.usuario_id=t.usuario_id) AS principal' + from + ' ORDER BY ' + orders[view === 'tempo' ? 'prioridade' : options.sort || 'recentes']
+    const rows = await db.query("SELECT t.*, (SELECT count(*)::int FROM tarefas c WHERE c.pai_id=t.id AND c.usuario_id=t.usuario_id) AS total_etapas, (SELECT count(*)::int FROM tarefas c WHERE c.pai_id=t.pai_id AND c.usuario_id=t.usuario_id AND NOT c.arquivada AND c.status='PENDENTE') AS etapas_pendentes, (SELECT p.status FROM tarefas p WHERE p.id=t.pai_id AND p.usuario_id=t.usuario_id) AS status_principal, (SELECT p.titulo FROM tarefas p WHERE p.id=t.pai_id AND p.usuario_id=t.usuario_id) AS principal" + from + ' ORDER BY ' + orders[view === 'tempo' ? 'prioridade' : options.sort || 'recentes']
         + ' LIMIT ' + bind(limit) + ' OFFSET ' + bind((page - 1) * limit), values);
-    const children = await db.query('SELECT * FROM tarefas WHERE usuario_id=$1 AND pai_id=ANY($2::int[]) ORDER BY posicao,id',
+    const children = await db.query('SELECT * FROM tarefas WHERE usuario_id=$1 AND NOT arquivada AND pai_id=ANY($2::int[]) ORDER BY posicao,id',
         [usuarioId, rows.rows.map(t => t.id)]);
-    for (const row of rows.rows) row.etapas = children.rows.filter(c => c.pai_id === row.id);
+    const byParent = new Map();
+    for (const child of children.rows) {
+        if (!byParent.has(child.pai_id)) byParent.set(child.pai_id, []);
+        byParent.get(child.pai_id).push(child);
+    }
+    for (const row of rows.rows) row.etapas = byParent.get(row.id) || [];
     return { data: rows.rows, page, limit, total: Number(count.rows[0].count) };
 }
 
