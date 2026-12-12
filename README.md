@@ -126,3 +126,5 @@ Entrada reúne tarefas sem datas. Hoje considera prazos e dias planejados até h
 Semana agrupa os sete dias a partir de segunda. Ajuste o fuso e use Mover para outro dia para mudar o planejamento.
 
 Preencha a estimativa em minutos e use Tempo disponível para encontrar tarefas pendentes que caibam no seu intervalo.
+
+Na Semana, configure a capacidade de cada dia em minutos. A soma conta as etapas pendentes planejadas e indica itens sem estimativa.

@@ -176,6 +176,14 @@ async function showWeek(version) {
         const values = await editor('Fuso horário', [{key:'fuso',label:'Fuso IANA',required:true}], {fuso:timeZone});
         if (values) { await api('/planning/preferences','PATCH',values); await carregarTarefas(); }
     }));
+    tools.append(action('Capacidade diária', async () => {
+        const fields = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'].map((label,i) =>
+            ({key:String(i),label:label + ' (minutos)',type:'number',min:0}));
+        const result = await editor('Disponibilidade semanal', fields, prefs.capacidade || []);
+        if (!result) return;
+        await api('/planning/preferences','PATCH',{capacidade:fields.map(f=>result[f.key] === '' ? null : Number(result[f.key]))});
+        await carregarTarefas();
+    }));
     const list = byId('lista-tarefas');
     list.replaceChildren();
     for (let i=0; i<7; i++) {
@@ -185,6 +193,13 @@ async function showWeek(version) {
         const label = new Intl.DateTimeFormat('pt-BR',{weekday:'long', day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(iso));
         day.append(element('h3', label));
         const tasks = week.tarefas.filter(t => t.planejado === iso || t.prazo === iso);
+        const work = tasks.filter(t => t.planejado === iso && !t.dividida && t.status === 'PENDENTE');
+        const total = work.reduce((sum,t)=>sum+(t.minutos || 0),0);
+        const capacity = prefs.capacidade?.[i];
+        const unknown = work.filter(t=>!t.minutos).length;
+        const duration = n => n < 60 ? n + 'min' : Math.floor(n/60) + 'h' + (n%60 || '');
+        day.append(element('p', duration(total) + ' planejados' + (capacity == null ? '' : ' de ' + duration(capacity) + ' disponíveis') +
+            (total > capacity && capacity != null ? ' · Acima da capacidade' : '') + (unknown ? ' · Sem estimativa: ' + unknown : '')));
         for (const task of tasks) {
             const row = element('div');
             row.className = 'planner-actions';
