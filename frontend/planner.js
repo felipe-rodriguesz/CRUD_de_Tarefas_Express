@@ -3,6 +3,7 @@ const planningFields = [
     { key: 'titulo', label: 'Título', required: true },
     { key: 'descricao', label: 'Descrição' },
     { key: 'prioridade', label: 'Prioridade', options: [['','Sem prioridade'],['alta','Alta'],['media','Média'],['baixa','Baixa']] },
+    { key: 'minutos', label: 'Estimativa (minutos)', type:'number', min:1 },
     { key: 'planejado', label: 'Dia planejado', type: 'date' },
     { key: 'prazo', label: 'Prazo', type: 'date' }
 ];
@@ -79,7 +80,7 @@ async function editPlanning(task) {
 }
 
 function taskExtras(container, task) {
-    const labels = [task.principal, task.planejado && "Planejada para " + task.planejado, task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
+    const labels = [task.minutos && task.minutos + " min", task.principal, task.planejado && "Planejada para " + task.planejado, task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
     container.append(element('p', labels.filter(Boolean).join(' · ')));
     if (activeView === "todas") steps(container, task);
 }
@@ -127,7 +128,7 @@ function steps(container, task) {
 }
 
 let activeView = 'todas';
-const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas', semana: 'Semana' };
+const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas', semana: 'Semana', tempo: 'Tempo disponível' };
 let timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 function todayISO() {
     const parts = new Intl.DateTimeFormat('en', { timeZone, year:'numeric', month:'2-digit', day:'2-digit' })
@@ -151,6 +152,7 @@ function viewNav() {
 }
 viewNav();
 
+let availableMinutes = 20;
 let weekOffset = 0;
 function shiftDate(iso, days) {
     const date = new Date(iso + 'T12:00:00Z');

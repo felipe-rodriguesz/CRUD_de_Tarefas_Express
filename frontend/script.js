@@ -480,6 +480,10 @@ async function carregarTarefas(textoBusca = buscaAtual) {
     const consulta = ++ultimaConsulta;
     mais.disabled = true;
     byId('view-tools').replaceChildren();
+    if (activeView === 'tempo') byId('view-tools').append(action('Tenho ' + availableMinutes + ' minutos', async () => {
+        const values = await editor('Tempo disponível', [{key:'minutes',label:'Minutos',type:'number',min:1,required:true}], {minutes:availableMinutes});
+        if (values) { availableMinutes = Number(values.minutes); paginas = 1; await carregarTarefas(); }
+    }));
     if (activeView === 'semana') {
         mais.hidden = true;
         try { await showWeek(consulta); } catch (error) { if (consulta === ultimaConsulta) mostrarToast(error.message, 'erro'); }
@@ -495,7 +499,7 @@ async function carregarTarefas(textoBusca = buscaAtual) {
         const tarefasArray = [];
         let total = 0;
         for (let page = 1; page <= paginas; page++) {
-            const params = new URLSearchParams({ search: textoBusca, page, view: activeView, today: todayISO(), sort: ordem.value, limit: 10 });
+            const params = new URLSearchParams({ search: textoBusca, page, minutes: availableMinutes, view: activeView, today: todayISO(), sort: ordem.value, limit: 10 });
             const resposta = await fetch('/tasks?' + params);
             if (consulta !== ultimaConsulta) return;
             if (resposta.status === 401) { alternarTelas(false); return; }
