@@ -134,3 +134,5 @@ Google Agenda é opcional. Ative Calendar API no Google Cloud, configure um clie
 Ao abrir a Semana ou acionar Sincronizar agora, o app busca mudanças nos calendários vinculados. Mudanças concorrentes oferecem escolha entre o horário local e o do Google. Remover o evento preserva a tarefa.
 
 Em Repetir escolha dias, semanas ou meses e contagem pelo vencimento ou conclusão. A conclusão registra o histórico e cria uma próxima ocorrência, com etapas pendentes.
+
+Salve uma tarefa principal como modelo pessoal. Criar a partir de modelo copia texto, prioridade, estimativa e etapas. Salvar com o mesmo nome atualiza o modelo.
