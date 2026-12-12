@@ -1,3 +1,4 @@
+import { readdir, readFile } from 'node:fs/promises';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -12,28 +13,33 @@ export const db = new Pool({
     connectionString: url
 });
 
+export async function transaction(work) {
+    const client = await db.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await work(client);
+        await client.query('COMMIT');
+        return result;
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally {
+        client.release();
+    }
+}
+
 export async function createTable() {
-    await db.query(`
-        CREATE TABLE IF NOT EXISTS usuarios (
-            id SERIAL PRIMARY KEY,
-            nome TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            senha TEXT NOT NULL
-        );
-        ALTER TABLE usuarios ENABLE ROW LEVEL SECURITY;
-    `);
-
-    await db.query(`
-        CREATE TABLE IF NOT EXISTS tarefas (
-            id SERIAL PRIMARY KEY,
-            titulo TEXT NOT NULL,
-            descricao TEXT NOT NULL,
-            status TEXT DEFAULT 'PENDENTE',
-            usuario_id INTEGER NOT NULL,
-            FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
-        );
-        ALTER TABLE tarefas ENABLE ROW LEVEL SECURITY;
-    `);
-
-    console.log("Tabelas verificadas/criadas no Supabase com sucesso e RLS ativado!");
+    const directory = new URL('./migrations/', import.meta.url);
+    const files = (await readdir(directory)).filter(name => /^\d+-.*\.sql$/.test(name)).sort();
+    await transaction(async client => {
+        await client.query('SELECT pg_advisory_xact_lock(758006)');
+        await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz DEFAULT now())');
+        const applied = await client.query('SELECT name FROM schema_migrations');
+        const names = new Set(applied.rows.map(row => row.name));
+        for (const name of files) {
+            if (names.has(name)) continue;
+            await client.query(await readFile(new URL(name, directory), 'utf8'));
+            await client.query('INSERT INTO schema_migrations(name) VALUES ($1)', [name]);
+        }
+    });
 }

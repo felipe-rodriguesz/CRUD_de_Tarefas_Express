@@ -48,7 +48,7 @@ tests/
   tasks.test.js   Testes de integração das rotas de tarefas
 ```
 
-O Express serve os arquivos de `frontend/` e a API no mesmo processo. As rotas `/tasks` exigem autenticação. As consultas de tarefas filtram pelo identificador do usuário autenticado. Na inicialização, a aplicação cria as tabelas `usuarios` e `tarefas` se ainda não existirem.
+O Express serve os arquivos de `frontend/` e a API no mesmo processo. As rotas `/tasks` exigem autenticação. As consultas de tarefas filtram pelo identificador do usuário autenticado. Na inicialização, o servidor aplica em transação os arquivos numerados de src/migrations e registra cada versão em schema_migrations. A migração inicial cria as tabelas `usuarios` e `tarefas` se ainda não existirem.
 
 ## Autenticação e segurança implementadas
 
