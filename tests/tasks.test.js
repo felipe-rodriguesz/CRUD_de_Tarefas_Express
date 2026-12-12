@@ -197,4 +197,13 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
         const other = await request(app).get('/tasks?search=Lote').set('Cookie', cookieHacker);
         expect(other.body.total).toBe(0);
     });
+    it('vincula etapas apenas ao dono e busca a principal', async () => {
+        const main = (await request(app).get('/tasks').set('Cookie', cookieBot)).body.data[0];
+        const url = '/tasks/' + main.id + '/etapas';
+        await request(app).post(url).set('Cookie', cookieHacker).send({titulo:'Etapa'}).expect(404);
+        await request(app).post(url).set('Cookie', cookieBot).send({titulo:'Etapa exclusiva'}).expect(201);
+        const result = await request(app).get('/tasks?search=exclusiva').set('Cookie', cookieBot);
+        expect(result.body.data[0].id).toBe(main.id);
+        expect(result.body.data[0].etapas).toHaveLength(1);
+    });
 });

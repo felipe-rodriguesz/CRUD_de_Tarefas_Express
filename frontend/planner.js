@@ -80,4 +80,47 @@ async function editPlanning(task) {
 function taskExtras(container, task) {
     const labels = [task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
     container.append(element('p', labels.filter(Boolean).join(' · ')));
+    steps(container, task);
+}
+
+async function addStep(task) {
+    const values = await editor('Nova etapa', [planningFields[0]]);
+    if (!values) return;
+    await api('/tasks/' + task.id + '/etapas', 'POST', values);
+    expanded.add(task.id);
+    await carregarTarefas();
+}
+
+const expanded = new Set();
+function steps(container, task) {
+    if (task.pai_id) return;
+    const children = task.etapas || [];
+    const details = element('details');
+    details.open = expanded.has(task.id) || Boolean(buscaAtual && children.length);
+    details.ontoggle = () => details.open ? expanded.add(task.id) : expanded.delete(task.id);
+    details.append(element('summary', children.length ? children.filter(c => c.status !== 'PENDENTE').length +
+        ' de ' + children.length + ' etapas concluídas' : 'Etapas'));
+    for (const [i, child] of children.entries()) {
+        const row = element('div');
+        row.className = 'planner-actions';
+        row.append(element('strong', child.titulo), action(child.status === 'PENDENTE' ? 'Concluir' : 'Reabrir', async () => {
+            const finishing = child.status === 'PENDENTE' && task.status === 'PENDENTE' &&
+                children.every(c => c.id === child.id || c.status !== 'PENDENTE');
+            if (child.status === 'PENDENTE') await api('/tasks/' + child.id + '/complete', 'PATCH');
+            else await api('/tasks/' + child.id, 'PUT', { status: 'PENDENTE' });
+            if (finishing && await mostrarConfirmacao('Etapas concluídas', 'Concluir a tarefa principal?', 'Concluir')) {
+                await api('/tasks/' + task.id + '/complete', 'PATCH');
+            }
+            await carregarTarefas();
+        }), action('Editar', () => editPlanning(child)), action('Excluir', () => excluirTarefa(child.id)));
+        if (i > 0) row.append(action('Subir', async () => {
+            const ids = children.map(c => c.id);
+            [ids[i], ids[i-1]] = [ids[i-1], ids[i]];
+            await api('/tasks/' + task.id + '/etapas', 'PUT', { ids });
+            await carregarTarefas();
+        }));
+        details.append(row);
+    }
+    details.append(action('Adicionar etapa', () => addStep(task)));
+    container.append(details);
 }
