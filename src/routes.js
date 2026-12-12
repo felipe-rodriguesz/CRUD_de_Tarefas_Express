@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { createTask, listTasks, updateTask, deleteTask, createUser, login } from './funcoes.js';
+import { STATUS, normalizarStatus, createTask, listTasks, updateTask, deleteTask, createUser, login } from './funcoes.js';
 import { verificarToken } from './middleware.js';
 
 // Rate limiter para rotas de autenticação (anti brute-force)
@@ -124,7 +124,7 @@ rotas.delete('/tasks/:id', async(req, res) => {
  * @swagger
  * /tasks/{id}:
  *   put:
- *     summary: Atualiza o título e/ou descrição de uma tarefa
+ *     summary: Atualiza o título e/ou descrição de uma tarefa, ou o status
  *     tags: [Tarefas]
  *     security:
  *       - bearerAuth: []
@@ -145,16 +145,31 @@ rotas.delete('/tasks/:id', async(req, res) => {
  *                 type: string
  *               descricao:
  *                 type: string
+ *               status:
+ *                 type: string
+ *                 enum: [PENDENTE, "CONCLUÍDO!"]
+ *                 description: Quando enviado, só o status é alterado
  *     responses:
  *       200:
  *         description: Atualizado com sucesso
+ *       400:
+ *         description: Status inválido
  *       404:
  *         description: Tarefa não encontrada
  */
 rotas.put('/tasks/:id', async(req, res) => {
     const id = Number(req.params.id);
     const usuarioId = req.usuarioId
-    const sucesso = await updateTask(id, req.body, usuarioId);
+    const dados = { ...req.body };
+
+    if (dados.status !== undefined) {
+        dados.status = normalizarStatus(dados.status);
+        if (!dados.status) {
+            return res.status(400).json(`Status inválido. Use ${Object.values(STATUS).join(" ou ")}`);
+        }
+    }
+
+    const sucesso = await updateTask(id, dados, usuarioId);
     
     if (sucesso) return res.status(200).json("Atualizado via PUT!");
     return res.status(404).json("Não encontrado");
@@ -183,7 +198,7 @@ rotas.put('/tasks/:id', async(req, res) => {
 rotas.patch('/tasks/:id/complete', async(req, res) => {
     const id = Number(req.params.id);
     const usuarioId = req.usuarioId
-    const sucesso = await updateTask(id, { status: "CONCLUÍDO!" }, usuarioId);
+    const sucesso = await updateTask(id, { status: STATUS.CONCLUIDO }, usuarioId);
     
     if (sucesso) return res.status(200).json("Concluído via PATCH!");
     return res.status(404).json("Não encontrado");

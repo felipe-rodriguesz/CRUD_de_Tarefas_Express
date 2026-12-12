@@ -100,7 +100,7 @@ O servidor usa a porta 3000 por padrão; defina `PORT` para escolher outra porta
 npm test
 ```
 
-Os testes existentes são testes de integração com Jest e Supertest e precisam de um PostgreSQL configurado em `TEST_DATABASE_URL`. Eles cobrem criação, listagem, atualização, exclusão e isolamento de tarefas entre dois usuários.
+Os testes existentes são testes de integração com Jest e Supertest e precisam de um PostgreSQL configurado em `TEST_DATABASE_URL`. Eles cobrem criação, listagem, atualização, mudança e validação de status, exclusão e isolamento de tarefas entre dois usuários.
 
 ## Rotas principais
 
@@ -111,7 +111,7 @@ Os testes existentes são testes de integração com Jest e Supertest e precisam
 | `POST` | `/usuarios/logout` | Público | Limpa o cookie de sessão |
 | `GET` | `/tasks` | Autenticado | Lista tarefas; aceita `search`, `page` e `limit` |
 | `POST` | `/tasks` | Autenticado | Cria uma tarefa |
-| `PUT` | `/tasks/:id` | Autenticado | Atualiza dados ou status da tarefa |
+| `PUT` | `/tasks/:id` | Autenticado | Atualiza dados ou status da tarefa; `status` aceita `PENDENTE` ou `CONCLUÍDO!` |
 | `PATCH` | `/tasks/:id/complete` | Autenticado | Marca a tarefa como concluída |
 | `DELETE` | `/tasks/:id` | Autenticado | Exclui uma tarefa |
 

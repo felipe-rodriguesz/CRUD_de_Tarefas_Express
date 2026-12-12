@@ -87,6 +87,74 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
         expect(resposta.body).toBe("Atualizado via PUT!");
     });
 
+    const statusDaTarefa = async () => {
+        const resposta = await request(app).get('/tasks').set("Cookie", cookieBot);
+        return resposta.body.data.find(tarefa => tarefa.id === 1).status;
+    };
+    const enviarStatus = (status) => request(app)
+        .put('/tasks/1')
+        .set("Cookie", cookieBot)
+        .send({ status });
+
+    it('Deve concluir a tarefa via PATCH', async () => {
+        const resposta = await request(app)
+            .patch('/tasks/1/complete')
+            .set("Cookie", cookieBot);
+
+        expect(resposta.status).toBe(200);
+        expect(await statusDaTarefa()).toBe('CONCLUÍDO!');
+    });
+
+    it('Deve reabrir a tarefa via PUT, gravando o status sempre no mesmo formato', async () => {
+        const resposta = await enviarStatus('pendente');
+
+        expect(resposta.status).toBe(200);
+        expect(await statusDaTarefa()).toBe('PENDENTE');
+    });
+
+    it('Deve aceitar o status concluído via PUT', async () => {
+        const resposta = await enviarStatus('CONCLUÍDO!');
+
+        expect(resposta.status).toBe(200);
+        expect(await statusDaTarefa()).toBe('CONCLUÍDO!');
+    });
+
+    it.each([
+        ['texto desconhecido', 'EM ANDAMENTO'],
+        ['código injetado', "');alert(1);('"],
+        ['texto vazio', ''],
+        ['nulo', null],
+        ['número', 1],
+        ['objeto', { valor: 'PENDENTE' }],
+        ['lista', ['PENDENTE']]
+    ])('Deve recusar status inválido: %s', async (_caso, status) => {
+        const resposta = await enviarStatus(status);
+
+        expect(resposta.status).toBe(400);
+        expect(await statusDaTarefa()).toBe('CONCLUÍDO!');
+    });
+
+    it('Não deve alterar o título quando o status enviado junto é inválido', async () => {
+        const resposta = await request(app)
+            .put('/tasks/1')
+            .set("Cookie", cookieBot)
+            .send({ titulo: 'Título trocado', status: 'QUALQUER' });
+
+        expect(resposta.status).toBe(400);
+        const lista = await request(app).get('/tasks').set("Cookie", cookieBot);
+        expect(lista.body.data[0].titulo).toBe('Estudar Testes Avançados');
+    });
+
+    it('ISOLAMENTO: Usuário B não pode mudar o status da tarefa do Usuário A', async () => {
+        const resposta = await request(app)
+            .put('/tasks/1')
+            .set("Cookie", cookieHacker)
+            .send({ status: 'PENDENTE' });
+
+        expect(resposta.status).toBe(404);
+        expect(await statusDaTarefa()).toBe('CONCLUÍDO!');
+    });
+
     it('ISOLAMENTO: Usuário B não pode deletar a tarefa do Usuário A', async () => {
         const resposta = await request(app)
             .delete('/tasks/1')

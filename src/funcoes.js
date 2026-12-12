@@ -4,6 +4,16 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 dotenv.config();
 
+export const STATUS = { PENDENTE: "PENDENTE", CONCLUIDO: "CONCLUÍDO!" };
+
+// Devolve o status no formato gravado no banco, ou null se não for um dos aceitos.
+// Ignora maiúsculas e espaços, porque versões anteriores da interface enviam "pendente".
+export function normalizarStatus(status) {
+    if (typeof status !== "string") return null;
+    const texto = status.trim().toUpperCase();
+    return Object.values(STATUS).includes(texto) ? texto : null;
+}
+
 export async function createTask(titulo, descricao, usuario_id) {
     const query = `INSERT INTO tarefas (titulo, descricao, usuario_id) VALUES ($1, $2, $3)`;
     await db.query(query, [titulo, descricao, usuario_id]);

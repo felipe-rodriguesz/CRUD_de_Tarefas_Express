@@ -671,7 +671,7 @@ async function toggleTarefa(id, statusAtual) {
                 headers: {
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({ status: "pendente" })
+                body: JSON.stringify({ status: "PENDENTE" })
             });
         } else {
             // Tarefa está pendente: vamos CONCLUIR via PATCH
