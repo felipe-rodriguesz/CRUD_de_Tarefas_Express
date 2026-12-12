@@ -344,6 +344,7 @@ function mostrarSkeleton() {
 
 // Essa função será chamada sempre que precisarmos mostrar ou esconder as tarefas
 function alternarTelas(usuarioLogado) {
+    if (!usuarioLogado) { ultimaConsulta++; paginas = 1; buscaAtual = ""; inputPesquisa.value = ""; listaTarefasHTML.replaceChildren(); }
     if (usuarioLogado) {
         authSection.classList.add("hidden");
         tasksSection.classList.remove("hidden");
@@ -465,33 +466,41 @@ btnSair.addEventListener("click", async function() {
 // 4. INTEGRAÇÃO COM A API: BUSCAR TAREFAS
 // ==========================================
 
-async function carregarTarefas(textoBusca = "") {
-    // Montamos a URL: se houver texto de busca, adicionamos como parâmetro
-    const url = textoBusca
-        ? `/tasks?search=${encodeURIComponent(textoBusca)}`
-        : "/tasks";
+let buscaAtual = "";
+let paginas = 1;
+let ultimaConsulta = 0;
+const mais = document.getElementById("mais");
+mais.onclick = () => { paginas++; carregarTarefas(); };
 
+async function carregarTarefas(textoBusca = buscaAtual) {
+    if (textoBusca !== buscaAtual) paginas = 1;
+    buscaAtual = textoBusca;
+    const consulta = ++ultimaConsulta;
+    mais.disabled = true;
     // Atualiza o nome do usuário na tela
     const userGreeting = document.getElementById("user-greeting");
     if (userGreeting) {
         userGreeting.innerText = localStorage.getItem("nomeUsuario") || "User";
     }
 
-    // Mostra skeleton enquanto carrega
-    mostrarSkeleton();
-
     try {
-        // 2. Fazemos o pedido GET. O browser envia o cookie automaticamente!
-        const resposta = await fetch(url, {
-            method: "GET"
-        });
-
-        if (resposta.ok) {
-            // O nosso backend retorna um objeto com { data, page, limit, total }
-            // Precisamos acessar a propriedade "data" que contém a lista real!
-            const respostaBackend = await resposta.json();
-            const tarefasArray = respostaBackend.data;
-            
+        const tarefasArray = [];
+        let total = 0;
+        for (let page = 1; page <= paginas; page++) {
+            const params = new URLSearchParams({ search: textoBusca, page, limit: 10 });
+            const resposta = await fetch('/tasks?' + params);
+            if (consulta !== ultimaConsulta) return;
+            if (resposta.status === 401) { alternarTelas(false); return; }
+            if (!resposta.ok) throw new Error('Falha ao carregar tarefas');
+            const lote = await resposta.json();
+            if (consulta !== ultimaConsulta) return;
+            tarefasArray.push(...lote.data);
+            total = lote.total;
+            if (tarefasArray.length >= total) break;
+        }
+        mais.hidden = tarefasArray.length >= total;
+        paginas = Math.max(1, Math.ceil(tarefasArray.length / 10));
+        {
             // 3. Limpamos a lista antiga na tela
             listaTarefasHTML.innerHTML = "";
 
@@ -571,11 +580,7 @@ async function carregarTarefas(textoBusca = "") {
             // Renderiza os ícones Lucide nos elementos recém-criados
             lucide.createIcons();
 
-        } else {
-            mostrarToast("Sua sessão expirou. Faça login novamente.", "erro");
-            alternarTelas(false); // Volta para a tela de login
         }
-
     } catch (erro) {
         // Mostra mensagem de erro dentro da lista caso o servidor não responda
         listaTarefasHTML.innerHTML = `
@@ -587,6 +592,8 @@ async function carregarTarefas(textoBusca = "") {
         `;
         lucide.createIcons();
         console.error("Erro ao carregar tarefas:", erro);
+    } finally {
+        if (consulta === ultimaConsulta) mais.disabled = false;
     }
 }
 
