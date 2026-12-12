@@ -27,7 +27,7 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId) 
     if (pesquisa) {
         const termo = `%${pesquisa}%`;
         const resDados = await db.query(
-            `SELECT * FROM tarefas WHERE usuario_id = $1 AND (titulo ILIKE $2 OR descricao ILIKE $3) LIMIT $4 OFFSET $5`, 
+            `SELECT * FROM tarefas WHERE usuario_id = $1 AND (titulo ILIKE $2 OR descricao ILIKE $3) ORDER BY id DESC LIMIT $4 OFFSET $5`, 
             [usuarioId, termo, termo, limit, offset]
         );
         dados = resDados.rows;
@@ -39,7 +39,7 @@ export async function listTasks(pesquisa = "", page = 1, limit = 10, usuarioId) 
         total = Number(resCount.rows[0].total);
     } else {
         const resDados = await db.query(
-            `SELECT * FROM tarefas WHERE usuario_id = $1 LIMIT $2 OFFSET $3`, 
+            `SELECT * FROM tarefas WHERE usuario_id = $1 ORDER BY id DESC LIMIT $2 OFFSET $3`, 
             [usuarioId, limit, offset]
         );
         dados = resDados.rows;

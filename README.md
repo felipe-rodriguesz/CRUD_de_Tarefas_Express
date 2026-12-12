@@ -16,7 +16,7 @@ Visualização em dispositivo móvel:
 
 - Cadastro e login com e-mail e senha.
 - Criação, edição, conclusão e exclusão de tarefas.
-- Busca por título ou descrição, com paginação disponível na API.
+- Busca por título ou descrição, com ordenação por mais recentes e botão Carregar mais.
 - Interface responsiva com tema claro e escuro.
 - Documentação interativa da API em `/api-docs`.
 

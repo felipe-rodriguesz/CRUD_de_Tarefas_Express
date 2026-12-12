@@ -11,6 +11,14 @@ jest.setTimeout(30000);
 describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
     
     beforeAll(async () => {
+        const identity = value => {
+            const url = new URL(value);
+            return [url.hostname, url.port || '5432', decodeURIComponent(url.pathname)].join('/');
+        };
+        if (!process.env.TEST_DATABASE_URL || (process.env.DATABASE_URL &&
+            identity(process.env.TEST_DATABASE_URL) === identity(process.env.DATABASE_URL))) {
+            throw new Error('Configure um TEST_DATABASE_URL exclusivo para os testes.');
+        }
         await createTable();
         await db.query(`TRUNCATE TABLE tarefas, usuarios RESTART IDENTITY CASCADE`);
 
@@ -171,5 +179,22 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
 
         expect(resposta.status).toBe(200);
         expect(resposta.body).toBe("Deletado com sucesso!");
+    });
+    it('pagina 25 resultados em ordem decrescente e preserva isolamento', async () => {
+        for (let n = 1; n <= 25; n++) {
+            await request(app).post('/tasks').set('Cookie', cookieBot)
+                .send({ titulo: 'Lote ' + n, descricao: 'paginação' }).expect(201);
+        }
+        const ids = [];
+        for (let page = 1; page <= 3; page++) {
+            const { body } = await request(app).get('/tasks').query({ search: 'Lote', page })
+                .set('Cookie', cookieBot).expect(200);
+            expect(body.total).toBe(25);
+            ids.push(...body.data.map(task => task.id));
+        }
+        expect(new Set(ids).size).toBe(25);
+        expect(ids).toEqual([...ids].sort((a, b) => b - a));
+        const other = await request(app).get('/tasks?search=Lote').set('Cookie', cookieHacker);
+        expect(other.body.total).toBe(0);
     });
 });
