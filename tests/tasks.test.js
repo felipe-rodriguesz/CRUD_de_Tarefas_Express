@@ -232,4 +232,14 @@ describe('CRUD de Tarefas - Testes Automatizados (Postgres)', () => {
         await Promise.all([1,2].map(()=>request(app).patch('/tasks/'+task.id+'/complete').set('Cookie',cookieBot).expect(200)));
         expect((await db.query('SELECT id FROM tarefas WHERE anterior_id=$1',[task.id])).rowCount).toBe(1);
     });
+    it('modelos pessoais criam cópias independentes', async () => {
+        const task=(await request(app).get('/tasks').set('Cookie',cookieBot)).body.data[0];
+        const model=await request(app).post('/planning/templates').set('Cookie',cookieBot).send({nome:'Viagem',tarefa_id:task.id}).expect(201);
+        const use='/planning/templates/'+model.body.id+'/use';
+        await request(app).post(use).set('Cookie',cookieHacker).expect(404);
+        const a=await request(app).post(use).set('Cookie',cookieBot).expect(201);
+        const b=await request(app).post(use).set('Cookie',cookieBot).expect(201);
+        expect(a.body.id).not.toBe(b.body.id);
+        expect(a.body.prazo).toBeNull();
+    });
 });

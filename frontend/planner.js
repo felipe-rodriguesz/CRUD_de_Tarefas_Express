@@ -84,6 +84,10 @@ function taskExtras(container, task) {
     container.append(element('p', labels.filter(Boolean).join(' · ')));
     container.append(action(task.recorrencia ? "Editar repetição" : "Repetir",()=>repeatTask(task)));
     container.append(action("Reservar horário", () => reserve(task)));
+    if (!task.pai_id) container.append(action('Salvar modelo',async()=>{
+        const values=await editor('Salvar modelo · nomes iguais atualizam o modelo',[{key:'nome',label:'Nome',required:true}],{nome:task.titulo});
+        if(values) { await api('/planning/templates','POST',{...values,tarefa_id:task.id}); mostrarToast('Modelo salvo','sucesso'); }
+    }));
     if (activeView === "todas") steps(container, task);
 }
 
@@ -230,3 +234,12 @@ async function repeatTask(task) {
     await api('/tasks/'+task.id,'PATCH',{recorrencia:values.unidade ? {...values,intervalo:Number(values.intervalo)} : null});
     await carregarTarefas();
 }
+
+byId('use-template').onclick=async()=>{
+    try {
+        const items=await api('/planning/templates');
+        if(!items.length) { mostrarToast('Salve uma tarefa como modelo primeiro','info'); return; }
+        const values=await editor('Criar a partir de modelo',[{key:'id',label:'Modelo',options:items.map(m=>[m.id,m.nome]),required:true}],{id:items[0].id});
+        if(values) { await api('/planning/templates/'+values.id+'/use','POST'); await carregarTarefas(); }
+    } catch(error) { mostrarToast(error.message,'erro'); }
+};

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { verificarToken } from './middleware.js';
-import { db } from './database.js';
+import { copyFields } from './recurrence.js';
+import { insertTask } from './task-fields.js';
+import { db, transaction } from './database.js';
 import { calendarDate } from './task-fields.js';
 
 export const planning = Router();
@@ -37,4 +39,34 @@ planning.get('/week', async (req,res) => {
         'WHERE t.usuario_id=$1 AND (t.planejado BETWEEN $2::date AND $2::date+6 OR t.prazo BETWEEN $2::date AND $2::date+6) ORDER BY t.id',
         [req.usuarioId, start]);
     res.json({ tarefas: rows });
+});
+
+planning.get('/templates',async(req,res)=>{
+    const result=await db.query('SELECT id,nome FROM modelos WHERE usuario_id=$1 ORDER BY nome',[req.usuarioId]);
+    res.json(result.rows);
+});
+planning.post('/templates',async(req,res)=>{
+    const {tarefa_id,nome}=req.body;
+    if(typeof nome!=='string' || !nome.trim()) return res.status(400).json('Informe um nome');
+    const result=await transaction(async client=>{
+        const task=await client.query('SELECT * FROM tarefas WHERE id=$1 AND usuario_id=$2 AND pai_id IS NULL FOR SHARE',[tarefa_id,req.usuarioId]);
+        if(!task.rowCount) return null;
+        const steps=await client.query('SELECT * FROM tarefas WHERE pai_id=$1 AND usuario_id=$2 ORDER BY posicao,id',[tarefa_id,req.usuarioId]);
+        const data={...copyFields(task.rows[0]),etapas:steps.rows.map(copyFields)};
+        const saved=await client.query('INSERT INTO modelos(usuario_id,nome,dados) VALUES($1,$2,$3) ON CONFLICT(usuario_id,nome) DO UPDATE SET dados=excluded.dados RETURNING id,nome',
+            [req.usuarioId,nome.trim(),data]);
+        return saved.rows[0];
+    });
+    return result ? res.status(201).json(result) : res.status(404).json('Principal não encontrada');
+});
+planning.post('/templates/:id/use',async(req,res)=>{
+    const result=await transaction(async client=>{
+        const found=await client.query('SELECT dados FROM modelos WHERE id=$1 AND usuario_id=$2',[req.params.id,req.usuarioId]);
+        if(!found.rowCount) return null;
+        const {etapas,...data}=found.rows[0].dados;
+        const task=await insertTask(req.usuarioId,data,client);
+        for(const [i,child] of etapas.entries()) await insertTask(req.usuarioId,{...child,pai_id:task.id,posicao:i+1},client);
+        return task;
+    });
+    return result ? res.status(201).json(result) : res.status(404).json('Modelo não encontrado');
 });
