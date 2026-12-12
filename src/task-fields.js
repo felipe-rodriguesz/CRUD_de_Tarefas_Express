@@ -8,6 +8,8 @@ export function calendarDate(value) {
 }
 
 const rules = {
+    aguardando: v => v === null || (typeof v === 'string' && v.trim().length > 0),
+    acompanhar: v => v === null || calendarDate(v),
     recorrencia: v => v === null || (typeof v === 'object' && ['dia','semana','mes'].includes(v.unidade) &&
         ['fixa','conclusao'].includes(v.modo) && Number.isInteger(v.intervalo) && v.intervalo >= 1 && v.intervalo <= 365 &&
         Object.keys(v).every(k=>['unidade','modo','intervalo'].includes(k))),

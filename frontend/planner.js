@@ -82,6 +82,7 @@ async function editPlanning(task) {
 function taskExtras(container, task) {
     const labels = [task.minutos && task.minutos + " min", task.principal, task.planejado && "Planejada para " + task.planejado, task.prioridade && 'Prioridade ' + task.prioridade, task.prazo && 'Prazo ' + task.prazo];
     container.append(element('p', labels.filter(Boolean).join(' · ')));
+    waitingActions(container,task);
     container.append(action(task.recorrencia ? "Editar repetição" : "Repetir",()=>repeatTask(task)));
     container.append(action("Reservar horário", () => reserve(task)));
     if (!task.pai_id) container.append(action('Salvar modelo',async()=>{
@@ -134,7 +135,7 @@ function steps(container, task) {
 }
 
 let activeView = 'todas';
-const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas', semana: 'Semana', tempo: 'Tempo disponível' };
+const viewNames = { entrada: 'Entrada', hoje: 'Hoje', todas: 'Todas', semana: 'Semana', tempo: 'Tempo disponível', aguardando: 'Aguardando' };
 let timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 function todayISO() {
     const parts = new Intl.DateTimeFormat('en', { timeZone, year:'numeric', month:'2-digit', day:'2-digit' })
@@ -243,3 +244,17 @@ byId('use-template').onclick=async()=>{
         if(values) { await api('/planning/templates/'+values.id+'/use','POST'); await carregarTarefas(); }
     } catch(error) { mostrarToast(error.message,'erro'); }
 };
+
+function waitingActions(container,task) {
+    if(task.status!=='PENDENTE') return;
+    if(task.aguardando) container.append(element('p','Aguardando '+task.aguardando+(task.acompanhar?' · '+task.acompanhar:'')),
+        action('Retomar',async()=>{await api('/tasks/'+task.id,'PATCH',{aguardando:null,acompanhar:null}); await carregarTarefas();}));
+    const due = task.acompanhar && task.acompanhar<=todayISO();
+    container.append(action(task.aguardando ? (due?'Cobrar retorno':'Adiar acompanhamento') : 'Aguardar resposta',async()=>{
+        const values=await editor('Acompanhamento',[
+            {key:'aguardando',label:'Aguardando quem ou o quê?',required:true},
+            {key:'acompanhar',label:'Data para acompanhar',type:'date'}
+        ],task);
+        if(values) {await api('/tasks/'+task.id,'PATCH',{...values,acompanhar:values.acompanhar || null}); await carregarTarefas();}
+    }));
+}
