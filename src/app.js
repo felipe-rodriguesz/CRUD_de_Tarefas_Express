@@ -105,6 +105,7 @@ app.use(rotas);
 // SEGURANÇA: Error Handler Global
 // ==========================================
 app.use((err, req, res, next) => {
+    if (err.status === 400) return res.status(400).json({ mensagem: err.message });
     console.error('Erro não tratado:', err.message);
     res.status(500).json({ sucesso: false, mensagem: 'Erro interno do servidor.' });
 });

@@ -469,6 +469,8 @@ btnSair.addEventListener("click", async function() {
 let buscaAtual = "";
 let paginas = 1;
 let ultimaConsulta = 0;
+const ordem = byId('ordem');
+ordem.onchange = () => { paginas = 1; carregarTarefas(); };
 const mais = document.getElementById("mais");
 mais.onclick = () => { paginas++; carregarTarefas(); };
 
@@ -487,7 +489,7 @@ async function carregarTarefas(textoBusca = buscaAtual) {
         const tarefasArray = [];
         let total = 0;
         for (let page = 1; page <= paginas; page++) {
-            const params = new URLSearchParams({ search: textoBusca, page, limit: 10 });
+            const params = new URLSearchParams({ search: textoBusca, page, sort: ordem.value, limit: 10 });
             const resposta = await fetch('/tasks?' + params);
             if (consulta !== ultimaConsulta) return;
             if (resposta.status === 401) { alternarTelas(false); return; }
@@ -571,9 +573,10 @@ async function carregarTarefas(textoBusca = buscaAtual) {
 
                 // Os dados da tarefa vão para as funções por aqui, nunca por um onclick escrito no HTML
                 li.querySelector('[data-acao="alternar"]').addEventListener("click", () => toggleTarefa(tarefa.id, tarefa.status));
-                li.querySelector('[data-acao="editar"]').addEventListener("click", () => editarTarefa(tarefa.id, tarefa.titulo, tarefa.descricao));
+                li.querySelector('[data-acao="editar"]').addEventListener("click", () => editPlanning(tarefa).catch(error => mostrarToast(error.message, "erro")));
                 li.querySelector('[data-acao="excluir"]').addEventListener("click", () => excluirTarefa(tarefa.id));
 
+                taskExtras(li, tarefa);
                 listaTarefasHTML.appendChild(li);
             });
 

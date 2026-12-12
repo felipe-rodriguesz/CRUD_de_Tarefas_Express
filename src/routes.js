@@ -1,6 +1,7 @@
+import { taskFields, insertTask, patchTask } from './task-fields.js';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { STATUS, normalizarStatus, createTask, listTasks, updateTask, deleteTask, createUser, login } from './funcoes.js';
+import { STATUS, normalizarStatus, listTasks, updateTask, deleteTask, createUser, login } from './funcoes.js';
 import { verificarToken } from './middleware.js';
 
 // Rate limiter para rotas de autenticação (anti brute-force)
@@ -40,14 +41,7 @@ rotas.use('/tasks', verificarToken);
  *         description: Tarefa criada com sucesso
  */
 rotas.post('/tasks', async(req, res) => {
-    const { titulo, descricao } = req.body;
-    const usuario_id = req.usuarioId;
-
-    if (!titulo || !descricao) {
-        return res.status(400).json("Preencha título e descrição");
-    }
-
-    await createTask(titulo, descricao, usuario_id);
+    await insertTask(req.usuarioId, taskFields(req.body, true));
     return res.status(201).json("Tarefa criada!");
 });
  
@@ -82,12 +76,14 @@ rotas.post('/tasks', async(req, res) => {
  *         description: Lista de tarefas
  */
 rotas.get('/tasks', async(req, res) => {
-    const pesquisa = req.query.search;
-    const page = Number(req.query.page) || 1;
-    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100); // Clamp entre 1 e 100
-    const usuarioId = req.usuarioId;
-    const tarefas = await listTasks(pesquisa, page, limit, usuarioId);
-            
+    const { search = '', sort = 'recentes' } = req.query;
+    const page = Number(req.query.page ?? 1);
+    const limit = Math.min(Number(req.query.limit ?? 10), 100);
+    if (typeof search !== 'string' || !['recentes','prazo','prioridade'].includes(sort) ||
+        !Number.isSafeInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1) {
+        return res.status(400).json('Consulta inválida');
+    }
+    const tarefas = await listTasks(search, page, limit, req.usuarioId, { sort });
     return res.status(200).json(tarefas);
 });
 
@@ -157,6 +153,20 @@ rotas.delete('/tasks/:id', async(req, res) => {
  *       404:
  *         description: Tarefa não encontrada
  */
+/**
+ * @swagger
+ * /tasks/{id}:
+ *   patch:
+ *     summary: Atualiza campos de planejamento, incluindo a remoção de prazo e prioridade com null
+ *     responses:
+ *       200:
+ *         description: Tarefa atualizada
+ */
+rotas.patch('/tasks/:id', async (req, res) => {
+    const row = await patchTask(req.usuarioId, req.params.id, taskFields(req.body));
+    return row ? res.json(row) : res.status(404).json('Não encontrado');
+});
+
 rotas.put('/tasks/:id', async(req, res) => {
     const id = Number(req.params.id);
     const usuarioId = req.usuarioId
